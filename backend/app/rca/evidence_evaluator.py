@@ -91,7 +91,7 @@ class EvidenceEvaluator:
                 matched = (
                     (cand.cause_category == "CPU_SATURATION" and "cpu" in mk)
                     or (cand.cause_category == "MEMORY_PRESSURE" and "heap" in mk)
-                    or (cand.cause_category == "DB_POOL_EXHAUSTION" and "hikari" in mk or "db_pool" in mk)
+                    or (cand.cause_category == "DB_POOL_EXHAUSTION" and ("hikari" in mk or "db_pool" in mk))
                     or (cand.cause_category == "EXCESSIVE_LOAD" and ("request_rate" in mk or "thread" in mk))
                     or (cand.cause_category == "DOWNSTREAM_LATENCY" and "latency" in mk)
                 )

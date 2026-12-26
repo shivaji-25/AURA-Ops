@@ -7,10 +7,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse, Response
 
 from .adapters import PrometheusAdapter
-from .api.deps import get_detection_engine, set_detection_scheduler, set_invariant_scheduler
-from .api.routes import anomalies, audit, auth, diagnostics, evidence, health, incidents, invariants, rca, remediation, services, telemetry, users
+from .api.deps import get_detection_engine, set_detection_scheduler, set_health_monitor, set_invariant_scheduler
+from .api.routes import anomalies, audit, auth, diagnostics, evidence, health, incidents, invariants, overview, rca, remediation, services, telemetry, users
 from .core.config import get_settings
 from .core.errors import register_exception_handlers
 from .core.logging import configure_logging, request_id_ctx
@@ -21,8 +22,10 @@ from .services import (
     AnomalyService,
     AuditService,
     DetectionScheduler,
+    HealthMonitorConfig,
     InvariantScheduler,
     InvariantService,
+    RealtimeHealthMonitor,
     ServiceRegistryService,
     release_db_lock,
     try_acquire_db_lock,
@@ -157,9 +160,45 @@ async def lifespan(_: FastAPI):
     if cfg.invariant_scheduler_enabled and db_ok:
         await inv_scheduler.start()
 
+    health_prom = PrometheusAdapter(
+        cfg.prometheus_url,
+        timeout_sec=cfg.health_check_timeout_seconds,
+        max_retries=0,
+    )
+    health_monitor = RealtimeHealthMonitor(
+        config=HealthMonitorConfig(
+            enabled=cfg.health_monitor_enabled,
+            interval_sec=cfg.health_check_interval_seconds,
+            timeout_sec=cfg.health_check_timeout_seconds,
+            failure_threshold=cfg.health_failure_threshold,
+            recovery_threshold=cfg.health_recovery_threshold,
+            max_concurrency=cfg.health_max_concurrency,
+            stale_after_sec=cfg.health_stale_after_seconds,
+            dependency_check_interval_sec=cfg.health_dependency_check_interval_seconds,
+            mysql_probe_enabled=cfg.health_mysql_probe_enabled,
+            frontend_probe_enabled=cfg.health_frontend_probe_enabled,
+            frontend_url=cfg.health_frontend_url,
+            grafana_url=cfg.grafana_url,
+            loki_url=cfg.loki_url,
+            tempo_url=cfg.tempo_url,
+            alloy_url=cfg.health_alloy_url,
+            otel_collector_url=cfg.health_otel_collector_url,
+            incident_cooldown_sec=cfg.health_incident_cooldown_seconds,
+        ),
+        session_factory=get_session_factory(),
+        prometheus=health_prom,
+        mysql_ping_fn=ping_database,
+    )
+    set_health_monitor(health_monitor)
+    if db_ok:
+        health_monitor.hydrate_from_db()
+    if cfg.health_monitor_enabled:
+        await health_monitor.start()
+
     try:
         yield
     finally:
+        await health_monitor.stop()
         await inv_scheduler.stop()
         await scheduler.stop()
 
@@ -211,7 +250,16 @@ def create_app() -> FastAPI:
             )
             request_id_ctx.reset(token)
 
+    @app.get("/", include_in_schema=False)
+    def backend_home() -> RedirectResponse:
+        return RedirectResponse(url="/docs", status_code=307)
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def backend_favicon() -> Response:
+        return Response(status_code=204)
+
     app.include_router(health.router)
+    app.include_router(overview.router, prefix=cfg.api_v1_prefix)
     app.include_router(auth.router, prefix=cfg.api_v1_prefix)
     app.include_router(users.router, prefix=cfg.api_v1_prefix)
     app.include_router(services.router, prefix=cfg.api_v1_prefix)

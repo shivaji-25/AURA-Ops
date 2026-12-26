@@ -12,7 +12,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ...core.security import Principal
-from ...models import Anomaly, Incident
+from ...models import Anomaly, AuditEvent, Incident
 from ...schemas.common import PaginatedResponse
 from ...schemas.service import (
     ServiceDetailDto,
@@ -20,13 +20,14 @@ from ...schemas.service import (
     ServiceGraphDto,
     ServiceUpdateRequest,
 )
-from ...services import ServiceRegistryService, TelemetryService
+from ...services import RealtimeHealthMonitor, ServiceRegistryService, TelemetryService
 from ...services.service_health_engine import evaluate_service_health
-from ..deps import get_db, get_service_registry, get_telemetry_service, require_admin, require_viewer
+from ...services.telemetry_service import _step_for_window
+from ..deps import get_db, get_health_monitor, get_service_registry, get_telemetry_service, require_admin, require_viewer
 
 router = APIRouter(prefix="/services", tags=["services"])
 
-_SVC_SUMMARY_TTL_SEC = 10.0
+_SVC_SUMMARY_TTL_SEC = 3.0
 _svc_summary_lock = threading.Lock()
 _svc_summary_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
@@ -46,6 +47,14 @@ def get_service_graph(
     registry: ServiceRegistryService = Depends(get_service_registry),
 ) -> ServiceGraphDto:
     return registry.get_graph()
+
+
+@router.get("/health/live", summary="Lightweight cached real-time service health snapshot")
+def get_services_health_live(
+    _: Principal = Depends(require_viewer),
+    monitor: RealtimeHealthMonitor = Depends(get_health_monitor),
+) -> dict[str, Any]:
+    return monitor.get_snapshot()
 
 
 @router.get("/health/summary", summary="Dynamic Service Health summary with grouped Prometheus metrics and freshness")
@@ -194,6 +203,96 @@ def get_services_health_summary(
     return payload
 
 
+def _load_service_health_history(db: Session, service_id: int, limit: int = 30) -> list[dict[str, Any]]:
+    rows = (
+        db.query(AuditEvent)
+        .filter(
+            AuditEvent.entity_type == "service",
+            AuditEvent.entity_id == str(service_id),
+            AuditEvent.event_type == "SERVICE_HEALTH_CHANGED",
+        )
+        .order_by(AuditEvent.audit_id.desc())
+        .limit(limit)
+        .all()
+    )
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        meta = r.metadata_json if isinstance(getattr(r, "metadata_json", None), dict) else {}
+        ts = getattr(r, "created_at", None) or getattr(r, "timestamp", None)
+        out.append(
+            {
+                "audit_id": r.audit_id,
+                "service_id": service_id,
+                "service_name": meta.get("service_name"),
+                "previous_status": meta.get("previous_status"),
+                "new_status": meta.get("new_status"),
+                "health_reason": meta.get("health_reason"),
+                "health_source": meta.get("health_source"),
+                "telemetry_freshness": meta.get("telemetry_freshness"),
+                "downtime_seconds": meta.get("downtime_seconds"),
+                "incident_id": r.incident_id,
+                "observed_at": ts.isoformat() if ts else None,
+            }
+        )
+    return out
+
+
+@router.get("/{service_id}/health", summary="Lightweight live health snapshot for a single service")
+def get_single_service_health(
+    service_id: int,
+    _: Principal = Depends(require_viewer),
+    registry: ServiceRegistryService = Depends(get_service_registry),
+    monitor: RealtimeHealthMonitor = Depends(get_health_monitor),
+) -> dict[str, Any]:
+    detail = registry.get_service_detail(service_id)
+    snap = monitor.get_snapshot()
+    match = next((x for x in snap["items"] if x["service_id"] == service_id or x["service_name"] == detail.name), None)
+    return {
+        "service_id": service_id,
+        "service_name": detail.name,
+        "snapshot_at": snap["snapshot_at"],
+        "prometheus_available": snap["prometheus_available"],
+        "health": match or {
+            "service_id": service_id,
+            "service_name": detail.name,
+            "health_status": detail.health_status,
+            "health_reason": "No live snapshot entry yet.",
+            "health_source": "mysql_registry",
+            "telemetry_freshness": "STALE",
+            "last_checked_at": None,
+            "last_success_at": detail.last_seen_at.isoformat() if detail.last_seen_at else None,
+            "last_failure_at": None,
+            "consecutive_failures": 0,
+            "consecutive_successes": 0,
+        },
+        "potential_impact": snap["impact_map"].get(detail.name),
+    }
+
+
+@router.get("/{service_id}/history", summary="Persisted health status transitions and scrape availability for a service")
+def get_service_health_history(
+    service_id: int,
+    limit: int = Query(default=30, ge=1, le=100),
+    _: Principal = Depends(require_viewer),
+    registry: ServiceRegistryService = Depends(get_service_registry),
+    monitor: RealtimeHealthMonitor = Depends(get_health_monitor),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    detail = registry.get_service_detail(service_id)
+    transitions = _load_service_health_history(db, service_id, limit=limit)
+    snap = monitor.get_snapshot()
+    live = next((x for x in snap["items"] if x["service_name"] == detail.name), None)
+    return {
+        "service_id": service_id,
+        "service_name": detail.name,
+        "label": "SCRAPE_AVAILABILITY",
+        "current_status": live["health_status"] if live else detail.health_status,
+        "last_seen_at": (live["last_success_at"] if live else (detail.last_seen_at.isoformat() if detail.last_seen_at else None)),
+        "transitions": transitions,
+        "note": "Real persisted SERVICE_HEALTH_CHANGED transitions only; historical uptime percentages are not fabricated.",
+    }
+
+
 @router.get("/{service_id}/details", summary="Full 8-tab Service Health detail payload")
 def get_service_full_details(
     service_id: int,
@@ -201,6 +300,7 @@ def get_service_full_details(
     _: Principal = Depends(require_viewer),
     registry: ServiceRegistryService = Depends(get_service_registry),
     telemetry: TelemetryService = Depends(get_telemetry_service),
+    monitor: RealtimeHealthMonitor = Depends(get_health_monitor),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     detail = registry.get_service_detail(service_id)
@@ -209,10 +309,11 @@ def get_service_full_details(
 
     end = datetime.now(timezone.utc)
     start = end - timedelta(minutes=window_minutes)
+    step_sec = _step_for_window(window_minutes)
     threads_pts: list[dict[str, Any]] = []
     if has_exp and telemetry.prometheus.health_check():
         try:
-            sigs = telemetry.prometheus.query_range(detail.name, "jvm_threads_live", start_utc=start, end_utc=end, step_sec=60)
+            sigs = telemetry.prometheus.query_range(detail.name, "jvm_threads_live", start_utc=start, end_utc=end, step_sec=step_sec)
             threads_pts = [{"ts": s.observed_at.strftime("%H:%M"), "value": float(s.metric_value)} for s in sigs if s.metric_value is not None]
         except Exception:
             threads_pts = []
@@ -242,13 +343,32 @@ def get_service_full_details(
         for a in db.query(Anomaly).filter(Anomaly.service_id == service_id).order_by(Anomaly.detected_at.desc()).limit(15).all()
     ]
 
-    logs_res = telemetry.query_logs(service=detail.name, start_utc=start, end_utc=end, limit=25)
+    logs_res = telemetry.query_logs(service=detail.name, start_utc=start, end_utc=end, limit=30)
     traces_res = telemetry.query_traces(service=detail.name, limit=15)
+    transitions = _load_service_health_history(db, service_id, limit=30)
+
+    snap = monitor.get_snapshot()
+    live_by_name = {x["service_name"]: x for x in snap["items"]}
+    live_self = live_by_name.get(detail.name)
+    dependency_health = {
+        "upstream": [
+            {"name": name, "health_status": (live_by_name.get(name) or {}).get("health_status", "UNKNOWN")}
+            for name in detail.upstream_services
+        ],
+        "downstream": [
+            {"name": name, "health_status": (live_by_name.get(name) or {}).get("health_status", "UNKNOWN")}
+            for name in detail.downstream_services
+        ],
+        "potential_impact": snap["impact_map"].get(detail.name),
+    }
 
     return {
         "service": detail.model_dump(),
+        "health_live": live_self,
+        "dependency_health": dependency_health,
         "window_minutes": window_minutes,
-        "grafana_url": f"http://127.0.0.1:3000/d/cinebook-app-obs/cinebook-application-observability?var-service={detail.name}",
+        "step_sec": step_sec,
+        "grafana_url": f"http://127.0.0.1:3000/d/cinebook-app-obs/cinebook-application-observability?var-service={detail.name}&from=now-{window_minutes}m&to=now",
         "series": {**(ov["series"] if ov else {}), "jvm_threads_live": threads_pts},
         "incidents": incidents,
         "anomalies": anomalies,
@@ -260,7 +380,7 @@ def get_service_full_details(
                     "severity": lg.severity,
                     "trace_id": lg.trace_id,
                     "span_id": lg.span_id,
-                    "message": lg.message_redacted,
+                    "message": lg.summary_redacted,
                 }
                 for lg in logs_res.signals
             ],
@@ -269,11 +389,12 @@ def get_service_full_details(
             "source_available": traces_res.source_available,
             "items": traces_res.traces,
         },
+        "health_history": transitions,
         "scrape_availability_history": {
             "label": "SCRAPE_AVAILABILITY",
-            "current_status": detail.health_status,
-            "last_seen_at": detail.last_seen_at.isoformat() if detail.last_seen_at else None,
-            "note": "Historical uptime is not fabricated; showing latest Prometheus scrape availability.",
+            "current_status": live_self["health_status"] if live_self else detail.health_status,
+            "last_seen_at": (live_self["last_success_at"] if live_self else (detail.last_seen_at.isoformat() if detail.last_seen_at else None)),
+            "note": "Historical uptime is not fabricated; showing real persisted transitions and latest scrape availability.",
         },
     }
 

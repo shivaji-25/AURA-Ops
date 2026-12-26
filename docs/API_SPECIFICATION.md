@@ -34,12 +34,26 @@
 
 ---
 
-## 3. `/api/v1/services`
+## 3. `/api/v1/overview` (Module 01 — System Overview)
+
+| Method | Path | Purpose | Role | Response (`200`) | Codes |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/overview/summary` | Lightweight SQL-aggregate KPIs + live health counts + dependencies (`SIMULATION_ONLY`) | `VIEWER+` | `{ checked_at, services, incidents, anomalies, invariants, approvals, remediation, dependencies, prometheus_available, mysql_available, snapshot_at }` | `200`, `401` |
+| `GET` | `/api/v1/overview/activity` | Latest incidents, anomalies, and pending approvals (with joined service & remediation metadata) | `VIEWER+` | `{ checked_at, recent_incidents[], recent_anomalies[], pending_approvals[], totals }` | `200`, `401` |
+
+---
+
+## 3b. `/api/v1/services`
 
 | Method | Path | Purpose | Role | Request / Response Summary | Codes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/services` | List registered `MyCineBook` services + health status | `VIEWER+` | Resp: `{ items: ServiceDto[] }` (`service_id`, `name`, `port`, `service_type`, `criticality_tier`, `health_status`, `last_seen_at`) | `200`, `401` |
+| `GET` | `/api/v1/services/health/live` | Lightweight cached real-time service health snapshot (no per-browser upstream queries) | `VIEWER+` | Resp: `{ counts, prometheus_available, mysql_available, monitoring_available, snapshot_at, poll_interval_sec, failure_threshold, recovery_threshold, stale_after_sec, items[], dependencies, impact_map, recent_transitions[], open_availability_incidents, monitor }` | `200`, `401` |
+| `GET` | `/api/v1/services/health/summary` | Dynamic Service Health summary with grouped Prometheus metrics and freshness | `VIEWER+` | Resp: `{ counts, prometheus_available, checked_at, grafana_url, items[] }` | `200`, `401` |
 | `GET` | `/api/v1/services/graph` | Retrieve directed service dependency graph (nodes + edges) | `VIEWER+` | Resp: `{ nodes: [...], edges: [{ source, target, protocol, auth_mode, is_optional }] }` | `200`, `401` |
+| `GET` | `/api/v1/services/{service_id}/health` | Lightweight single-service live health snapshot + `potential_impact` | `VIEWER+` | Resp: `{ service_id, service_name, snapshot_at, prometheus_available, health, potential_impact }` | `200`, `401`, `404` |
+| `GET` | `/api/v1/services/{service_id}/history` | Real persisted `SERVICE_HEALTH_CHANGED` transitions (`SCRAPE_AVAILABILITY`) | `VIEWER+` | Resp: `{ service_id, service_name, label, current_status, last_seen_at, transitions[], note }` | `200`, `401`, `404` |
+| `GET` | `/api/v1/services/{service_id}/details` | Full 8-tab Service Health detail payload | `VIEWER+` | Resp: `{ service, health_live, dependency_health, window_minutes, step_sec, grafana_url, series, incidents, anomalies, logs, traces, health_history, scrape_availability_history }` | `200`, `401`, `404` |
 | `GET` | `/api/v1/services/{service_id}` | Single service detail + upstream/downstream neighbors | `VIEWER+` | Resp: `ServiceDetailDto` | `200`, `404` |
 | `PATCH` | `/api/v1/services/{service_id}` | Update criticality tier or metadata | `ADMIN` | Req: `{ criticality_tier?, is_internal_only? }` | `200`, `403`, `404`, `422` |
 
@@ -54,12 +68,23 @@
 
 ---
 
-## 5. `/api/v1/anomalies`
+## 5. `/api/v1/anomalies` & `/api/v1/detection` (Module 04 — Anomaly Timeline)
 
 | Method | Path | Purpose | Role | Request / Response Summary | Codes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/anomalies` | List detected anomalies (filter by `service_id`, `incident_id`, `severity`, `from`, `to`) | `VIEWER+` | Resp: paginated `AnomalyDto[]` | `200`, `422` |
-| `POST` | `/api/v1/anomalies/detect` | Trigger anomaly detection sweep on demand | `OPERATOR+` | Req: `{ service_ids?: int[], window_minutes: 1..120, detector: "zscore|ewma|threshold|iforest" }`. Resp: `{ detected_count, anomalies: AnomalyDto[], unavailable_sources: [] }` | `200`, `403`, `422` |
+| `GET` | `/api/v1/anomalies/analytics` | Full-dataset KPIs & chart aggregations (supports same filters as list) | `VIEWER+` | `{ total, critical, high, medium, low, affected_services, linked_to_incidents, unlinked, behavioral_count, operational_count, by_severity, by_detector, by_signal_type, by_service[], by_metric[], trend[], signal_breakdown[], incident_association[] }` | `200`, `401` |
+| `GET` | `/api/v1/anomalies/timeline` | Allowlisted Prometheus time-series (gaps preserved) + DB anomaly markers + Grafana deep link | `VIEWER+` | Params: `service`, `metric_key`, `window_minutes` (1..10080). Resp: `{ service, metric_key, unit, window_minutes, step_sec, source_available, points[], markers[], grafana_url }` | `200`, `400`, `401` |
+| `GET` | `/api/v1/anomalies/export` | Export filtered anomalies as formula-injection-safe CSV | `VIEWER+` | `text/csv; charset=utf-8` attachment | `200`, `401` |
+| `GET` | `/api/v1/anomalies/summary` | Legacy compact anomaly summary counts | `VIEWER+` | `{ total, by_severity, by_detector, ... }` | `200`, `401` |
+| `GET` | `/api/v1/anomalies` | List anomalies with `service_name` enrichment (filters: `service_id`, `incident_id`, `severity`, `detector_name`, `signal_type`, `metric_or_event_key`, `has_incident`, `q`, `from`, `to`, `sort_by`, `sort_dir`) | `VIEWER+` | Resp: paginated `AnomalyDto[]` | `200`, `401`, `422` |
+| `GET` | `/api/v1/anomalies/service/{service_id}` | List anomalies for a single service (`service_name` enriched) | `VIEWER+` | Resp: paginated `AnomalyDto[]` | `200`, `401`, `404` |
+| `GET` | `/api/v1/anomalies/{anomaly_id}/details` | Investigation drawer payload (deviation, linked incident/evidence/RCA, bounded redacted Loki logs, Tempo traces, Grafana link) | `VIEWER+` | `{ anomaly, deviation, incident, evidence[], rca, logs[], traces[], grafana_url }` | `200`, `401`, `404` |
+| `GET` | `/api/v1/anomalies/{anomaly_id}` | Single anomaly record detail | `VIEWER+` | Resp: `AnomalyDto` | `200`, `401`, `404` |
+| `GET` | `/api/v1/detection/status` | Anomaly detection engine & scheduler status | `VIEWER+` | `{ scheduler_enabled, last_run_at, ... }` | `200`, `401` |
+| `GET` | `/api/v1/detection/models` | Isolation Forest model readiness per service | `VIEWER+` | `{ models: [...] }` (`READY` / `MODEL_NOT_READY`) | `200`, `401` |
+| `GET` | `/api/v1/detection/baselines` | Rolling statistical baselines per service & metric | `VIEWER+` | `{ baselines: [...] }` | `200`, `401` |
+| `POST` | `/api/v1/detection/run` | Trigger anomaly detection sweep on demand | `OPERATOR+` | Resp: `{ detected_count, anomalies, ... }` | `200`, `401`, `403` |
+| `POST` | `/api/v1/detection/train` | Train Isolation Forest models on real telemetry | `ADMIN` | Resp: training summary per service | `200`, `401`, `403` |
 
 ---
 
@@ -67,28 +92,49 @@
 
 | Method | Path | Purpose | Role | Request / Response Summary | Codes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/incidents` | List incidents (filter by `status`, `severity`, `primary_service_id`, `run_id`) | `VIEWER+` | Resp: paginated `IncidentSummaryDto[]` | `200` |
+| `GET` | `/api/v1/incidents/summary` | Full-dataset incident KPI summary & chart distributions (filters match `GET /incidents`) | `VIEWER+` | `{ total, open, critical, investigating, resolved, mttr_seconds, by_status, by_severity, by_source, by_service[], trend[], resolution_trend[], open_vs_resolved[] }` | `200`, `401` |
+| `GET` | `/api/v1/incidents/export` | Export filtered incidents as CSV (formula-injection safe) | `VIEWER+` | `text/csv` attachment `aura-ops-incidents.csv` | `200`, `401` |
+| `GET` | `/api/v1/incidents` | List enriched incidents (filter by `status`, `severity`, `primary_service_id`, `source`, `run_id`, `q`, `start_utc`, `end_utc`, `sort_by`, `sort_dir`) | `VIEWER+` | Resp: paginated enriched rows (`service_name`, `category`, `duration_seconds`, `evidence_count`, `has_rca`) | `200` |
+| `GET` | `/api/v1/incidents/{incident_id}/timeline` | Chronological incident timeline from audit events | `VIEWER+` | `{ incident_id, incident_key, events[] }` | `200`, `404` |
+| `GET` | `/api/v1/incidents/{incident_id}/details` | Full 13-tab incident context payload | `VIEWER+` | `{ incident, grafana_url, timeline[], anomalies[], evidence[], rca_analyses[], diagnostic_sessions[], invariant_evaluations[], recommendations[], approvals[], verifications[], audit_events[] }` | `200`, `404` |
+| `GET` | `/api/v1/incidents/{incident_id}/telemetry` | On-demand Prometheus metrics, redacted Loki logs, Tempo traces, and Grafana Explore links | `VIEWER+` | `{ incident_id, service_name, window, metrics, logs, traces, grafana_links }` | `200`, `401`, `404` |
 | `POST` | `/api/v1/incidents` | Open manual/experiment incident (or auto-correlated internally) | `OPERATOR+` | Req: `{ title, severity, primary_service_id?, is_baseline_known?, run_id? }`. Header: `Idempotency-Key`. Resp: `IncidentDetailDto` | `201`, `409`, `422` |
 | `GET` | `/api/v1/incidents/{incident_id}` | Full incident detail incl. status, entropy, top candidate, counts | `VIEWER+` | Resp: `IncidentDetailDto` | `200`, `404` |
 | `PATCH` | `/api/v1/incidents/{incident_id}/status` | Validated lifecycle transition (e.g., `OPEN→INVESTIGATING`, `→ESCALATED`, `→CLOSED`) | `OPERATOR+` | Req: `{ target_status, rationale }` (`RESOLVED` requires passed verification record unless `ADMIN` override with audit) | `200`, `403`, `409`, `422` |
 
 ---
 
-## 7. `/api/v1/rca`
+## 7. `/api/v1/rca` (Module 05 — Root-Cause Analysis)
 
 | Method | Path | Purpose | Role | Request / Response Summary | Codes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/rca/{incident_id}/analyze` | Run interpretable RCA scoring + uncertainty estimation | `OPERATOR+` | Req: `{ weights?: {...}, temperature?: float }`. Resp: `{ iteration_no, entropy, top_confidence, candidates: RootCauseCandidateDto[] }` | `200`, `404`, `422` |
-| `GET` | `/api/v1/rca/{incident_id}/candidates` | Get ranked candidates, score breakdown & causal status (optional `?iteration_no=`) | `VIEWER+` | Resp: `{ entropy_history: [], candidates: [{ cause_code, service_name, probability, raw_score, causal_status, score_breakdown, supporting_evidence_ids, contradicting_evidence_ids, missing_evidence_ids }] }` | `200`, `404` |
+| `GET` | `/api/v1/rca/summary` | Full-dataset KPIs across all persisted RCA runs & candidates | `VIEWER+` | `{ total_analyses, incidents_analyzed, completed_analyses, inconclusive_analyses, insufficient_evidence_analyses, avg_duration_ms, total_candidates, tied_candidates, available_evidence_count, by_status, by_ranking_version }` | `200`, `401` |
+| `GET` | `/api/v1/rca/incidents` | Paginated incident selector enriched with anomaly/evidence counts and latest RCA status | `VIEWER+` | Params: `q`, `service_id`, `severity`, `status`, `start_utc`, `end_utc`, `limit`, `offset`. Resp: `{ items[], total, limit, offset }` | `200`, `401` |
+| `GET` | `/api/v1/rca/compare` | Side-by-side rank/score/evidence diff between two persisted RCA runs | `VIEWER+` | Params: `base_id`, `target_id`. Resp: `{ base, target, diffs[] }` | `200`, `401`, `404` |
+| `POST` | `/api/v1/rca/analyze/{incident_id}` | Execute deterministic evidence-supported RCA (concurrency-safe iteration lock) | `OPERATOR+` | Req: `{ pre_minutes, incident_minutes, post_minutes, mode, max_hops }`. Resp: `RcaFullResponse` | `200`, `401`, `403`, `404`, `409` |
+| `GET` | `/api/v1/rca/incidents/{incident_id}/context` | Full read-only dashboard bundle (incident, analysis, enriched candidates, history, evidence by stance, diagnostic entropy summary, invariants, recommendations, 9n/18e graph, Grafana deep link) | `VIEWER+` | Never triggers a new RCA run | `200`, `401`, `404` |
+| `GET` | `/api/v1/rca/incidents/{incident_id}` | Latest RCA run & enriched candidates (`service_name`, `hop_distance`, `is_dependency_only`, `belief_provenance`) | `VIEWER+` | Resp: `RcaFullResponse` | `200`, `401`, `404` |
+| `GET` | `/api/v1/rca/incidents/{incident_id}/candidates` | Ranked candidates for latest RCA run | `VIEWER+` | Resp: `RootCauseCandidateDto[]` | `200`, `401`, `404` |
+| `GET` | `/api/v1/rca/incidents/{incident_id}/evidence` | Classified supporting/contradicting/missing evidence per candidate | `VIEWER+` | `{ analysis_id, incident_id, candidates[] }` | `200`, `401`, `404` |
+| `GET` | `/api/v1/rca/incidents/{incident_id}/history` | Paginated versioned RCA runs for an incident | `VIEWER+` | Resp: `PaginatedResponse[RcaAnalysisDto]` | `200`, `401` |
+| `GET` | `/api/v1/rca/analyses/{analysis_id}/export` | Export sanitized RCA report (`json` or formula-safe `csv`) | `VIEWER+` | Attachment `aura-ops-{analysis_id}.{ext}` | `200`, `401`, `404` |
+| `GET` | `/api/v1/rca/analyses/{analysis_id}` | Retrieve a specific historical RCA run | `VIEWER+` | Resp: `RcaFullResponse` | `200`, `401`, `404` |
 
 ---
 
-## 8. `/api/v1/evidence`
+## 8. `/api/v1/evidence` (Module 06 — Evidence Explorer)
 
 | Method | Path | Purpose | Role | Request / Response Summary | Codes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/evidence` | List redacted evidence references (filter by `incident_id`, `candidate_id`, `stance`, `source_type`) | `VIEWER+` | Resp: paginated `EvidenceDto[]` (`external_ref`, `payload_hash`, `summary_redacted`, `stance`, `is_available`) | `200` |
-| `GET` | `/api/v1/evidence/{evidence_id}` | Single evidence record detail | `VIEWER+` | Resp: `EvidenceDto` | `200`, `404` |
+| `GET` | `/api/v1/evidence/summary` | Full-dataset evidence KPIs & distributions (supports same filters as list) | `VIEWER+` | `{ total, available_count, unavailable_count, with_trace_id_count, metric_count, log_count, trace_count, invariant_count, probe_count, supporting_count, contradicting_count, missing_count, neutral_count, by_source_type, by_stance, by_external_system, by_quality, by_service[], trend[], operational_vs_behavioral[] }` | `200`, `401` |
+| `GET` | `/api/v1/evidence/timeline` | Unified chronological timeline across evidence, anomalies, invariants, probes, RCA runs, and simulated recovery verifications | `VIEWER+` | Params: `incident_id?`, `limit`. Resp: `{ incident_id, count, events[] }` | `200`, `401` |
+| `GET` | `/api/v1/evidence/recovery-verification` | Simulated recovery verification evidence (tagged `SIMULATION_ONLY`) | `VIEWER+` | Params: `incident_id?`, `limit`. Resp: `{ mode: "SIMULATION_ONLY", count, items[] }` | `200`, `401` |
+| `GET` | `/api/v1/evidence/correlate/trace/{trace_id}` | Correlate DB evidence, live Tempo span tree, and redacted Loki logs by hex `trace_id` | `VIEWER+` | `{ trace_id, evidence_count, db_evidence[], tempo_available, trace, loki_available, correlated_logs[], grafana_links }` | `200`, `400`, `401` |
+| `GET` | `/api/v1/evidence/export` | Export filtered evidence as formula-injection-safe CSV | `VIEWER+` | `text/csv; charset=utf-8` attachment `aura-ops-evidence.csv` | `200`, `401` |
+| `POST` | `/api/v1/evidence` | Register redacted evidence reference (concurrency-safe `uk_evidence_incident_hash` dedup) | `OPERATOR+` | Resp: `EvidenceDto` (`201` created, `200` duplicate) | `200`, `201`, `401`, `403`, `404` |
+| `GET` | `/api/v1/evidence` | List redacted evidence references enriched with `service_name` (filters: `incident_id`, `service_id`, `source_type`, `external_system`, `stance`, `data_quality_status`, `is_available`, `trace_id`, `q`, `from_utc`, `to_utc`, `sort_by`, `sort_dir`) | `VIEWER+` | Resp: paginated `EvidenceDto[]` | `200`, `401` |
+| `GET` | `/api/v1/evidence/{evidence_id}/details` | Detail bundle with availability state, JSON-encoded Grafana/Loki/Tempo deep links, and trace siblings | `VIEWER+` | `{ evidence, availability_state, grafana_links, related_by_trace[] }` | `200`, `401`, `404` |
+| `GET` | `/api/v1/evidence/{evidence_id}` | Single evidence record detail (`service_name` enriched) | `VIEWER+` | Resp: `EvidenceDto` | `200`, `401`, `404` |
 
 ---
 

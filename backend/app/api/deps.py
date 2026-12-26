@@ -18,10 +18,12 @@ from ..services import (
     DetectionScheduler,
     DiagnosticsService,
     EvidenceService,
+    HealthMonitorConfig,
     IncidentService,
     InvariantScheduler,
     InvariantService,
     RcaService,
+    RealtimeHealthMonitor,
     RemediationService,
     ServiceRegistryService,
     TelemetryService,
@@ -159,6 +161,53 @@ def get_invariant_scheduler() -> InvariantScheduler:
             cycle_fn=lambda: {},
         )
     return _invariant_scheduler_singleton
+
+
+_health_monitor_singleton: RealtimeHealthMonitor | None = None
+
+
+def set_health_monitor(monitor: RealtimeHealthMonitor) -> None:
+    global _health_monitor_singleton
+    _health_monitor_singleton = monitor
+
+
+def get_health_monitor() -> RealtimeHealthMonitor:
+    global _health_monitor_singleton
+    if _health_monitor_singleton is None:
+        from ..database import get_session_factory, ping_database
+
+        cfg = get_settings()
+        prom = PrometheusAdapter(
+            cfg.prometheus_url,
+            timeout_sec=cfg.health_check_timeout_seconds,
+            max_retries=0,
+        )
+        _health_monitor_singleton = RealtimeHealthMonitor(
+            config=HealthMonitorConfig(
+                enabled=cfg.health_monitor_enabled,
+                interval_sec=cfg.health_check_interval_seconds,
+                timeout_sec=cfg.health_check_timeout_seconds,
+                failure_threshold=cfg.health_failure_threshold,
+                recovery_threshold=cfg.health_recovery_threshold,
+                max_concurrency=cfg.health_max_concurrency,
+                stale_after_sec=cfg.health_stale_after_seconds,
+                dependency_check_interval_sec=cfg.health_dependency_check_interval_seconds,
+                mysql_probe_enabled=cfg.health_mysql_probe_enabled,
+                frontend_probe_enabled=cfg.health_frontend_probe_enabled,
+                frontend_url=cfg.health_frontend_url,
+                grafana_url=cfg.grafana_url,
+                loki_url=cfg.loki_url,
+                tempo_url=cfg.tempo_url,
+                alloy_url=cfg.health_alloy_url,
+                otel_collector_url=cfg.health_otel_collector_url,
+                incident_cooldown_sec=cfg.health_incident_cooldown_seconds,
+            ),
+            session_factory=get_session_factory(),
+            prometheus=prom,
+            mysql_ping_fn=ping_database,
+        )
+        _health_monitor_singleton.hydrate_from_db()
+    return _health_monitor_singleton
 
 
 def get_ro_evidence_adapter(cfg: Settings = Depends(get_settings)):

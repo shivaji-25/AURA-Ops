@@ -23,6 +23,10 @@ class RootCauseCandidateDto(BaseModel):
     candidate_id: int
     incident_id: int
     service_id: int | None
+    service_name: str | None = None
+    hop_distance: int | None = None
+    is_dependency_only: bool = False
+    belief_provenance: str = "HEURISTIC_SCORE"
     cause_code: str
     cause_category: str
     description: str

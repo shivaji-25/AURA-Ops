@@ -63,9 +63,29 @@ def test_live_services_health_summary_and_details_api():
 
     # Verify full 8-tab service detail + 404 on unknown service_id
     gw_id = by_name["api-gateway"]["service_id"]
-    r_det = client.get(f"/api/v1/services/{gw_id}/details?window_minutes=15", headers=hdr)
+    r_det = client.get(f"/api/v1/services/{gw_id}/details?window_minutes=30", headers=hdr)
     assert r_det.status_code == 200
     det = r_det.json()
     assert det["service"]["name"] == "api-gateway"
     assert det["scrape_availability_history"]["label"] == "SCRAPE_AVAILABILITY"
+    assert "var-service=api-gateway" in det["grafana_url"]
+    assert "from=now-30m&to=now" in det["grafana_url"]
+    assert det["step_sec"] == 30
+    assert "dependency_health" in det
+    assert "health_history" in det
     assert client.get("/api/v1/services/99999/details", headers=hdr).status_code == 404
+
+    # Verify new lightweight single-service health & history endpoints
+    assert client.get(f"/api/v1/services/{gw_id}/health").status_code == 401
+    r_hlth = client.get(f"/api/v1/services/{gw_id}/health", headers=hdr)
+    assert r_hlth.status_code == 200
+    assert r_hlth.json()["service_name"] == "api-gateway"
+    assert "health" in r_hlth.json()
+    assert client.get("/api/v1/services/99999/health", headers=hdr).status_code == 404
+
+    assert client.get(f"/api/v1/services/{gw_id}/history").status_code == 401
+    r_hist = client.get(f"/api/v1/services/{gw_id}/history?limit=10", headers=hdr)
+    assert r_hist.status_code == 200
+    assert r_hist.json()["label"] == "SCRAPE_AVAILABILITY"
+    assert isinstance(r_hist.json()["transitions"], list)
+    assert client.get("/api/v1/services/99999/history", headers=hdr).status_code == 404

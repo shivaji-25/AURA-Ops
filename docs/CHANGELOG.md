@@ -4,6 +4,113 @@ All notable engineering milestones across Phases 0–12C are recorded here.
 
 ---
 
+## [0.12.13] — 2026-12-26 (Module 06 — Evidence Explorer Complete Full-Stack Integration)
+
+### Added
+- **Extended Evidence Backend (`evidence_repo.py`, `evidence_service.py`, `routes/evidence.py`, `schemas/evidence.py`):** Added `service_name` enrichment & `NEUTRAL` stance, concurrent-safe `IntegrityError` dedup on `uk_evidence_incident_hash`, `GET /api/v1/evidence/summary` (full-dataset KPIs & distributions), `/timeline` (unified chronological view across evidence/anomalies/invariants/probes/RCA/recovery), `/recovery-verification` (`SIMULATION_ONLY`), `/correlate/trace/{trace_id}` (DB + live Tempo spans + redacted Loki logs), `/export` (formula-safe CSV), and `/{evidence_id}/details` (JSON-encoded Grafana/Loki/Tempo deep links).
+- **Evidence Explorer UI (`EvidenceExplorerPage.jsx`, `useEvidenceData.js`, `api.js`, `App.jsx`):** Sections A–G with 8 KPI cards, multi-criteria filter panel, 8 source tabs (`All`, `Metrics`, `Logs`, `Traces`, `Behavioral Invariants`, `Diagnostic Probes`, `Recovery Verification`, `Unified Timeline`), Evidence Details drawer, interactive trace/log correlation panel, 4 analytics charts, and `10s/20s` read-only polling.
+- **Tests & Docs:** Added `tests/unit/test_module06_evidence_explorer.py`, `EvidenceExplorerPage` Vitest coverage, `docs/EVIDENCE_EXPLORER.md`, `docs/EVIDENCE_EXPLORER_VERIFICATION_REPORT.md`; updated `API_SPECIFICATION.md`, `PROJECT_STATUS.md`, `CHANGELOG.md`.
+
+### Verified
+- Python full run (`task-676`): **`106 passed, 1 failed`** (`191.40s`) — `test_module06_evidence_explorer.py` passed; sole fail transient `test_live_telemetry_overview_and_mysql_parity` (`api-gateway.cpu_pct is None`). Separate re-check (`task-687`): **`2 passed`** (`9.88s`).
+- Frontend (`task-675`): **`15 passed (15)` Vitest (`20.76s`)** + **`vite build` (`2,886` modules, `35.44s`, `BUILD_EXIT=0`)**.
+- Security hygiene: **`SECURITY_HYGIENE_OK`** (`424` tracked files, `0` secret matches).
+- Live API smoke tests verified exact parity with `aura_ops.evidence_references` (`148` rows, `147` available, `1` unavailable, `0` orphans) and live Tempo/Loki trace correlation.
+
+---
+
+## [0.12.12] — 2026-12-26 (Module 05 — Root-Cause Analysis Complete Full-Stack Integration)
+
+### Fixed
+- **`evidence_evaluator.py` operator precedence bug:** Parenthesized `(cand.cause_category == "DB_POOL_EXHAUSTION" and ("hikari" in mk or "db_pool" in mk))` so `"db_pool"` anomalies no longer match unrelated candidate categories.
+- **`trace_analyzer.py` + `adapters/tempo.py` parallel span duration:** Added `start_ms`/`end_ms` to `SpanSummary` and merged overlapping child span intervals via `merge_intervals()` (fallback to sum only when timestamps are absent).
+- **`schemas/rca.py` DTO mismatch:** Added optional `service_name`, `hop_distance`, `is_dependency_only`, and `belief_provenance` fields on `RootCauseCandidateDto`.
+
+### Added
+- **RCA Backend APIs (`rca_repository.py`, `rca_service.py`, `routes/rca.py`):** Added `GET /api/v1/rca/summary` (full-dataset KPIs), `GET /api/v1/rca/incidents` (enriched paginated selector), `GET /api/v1/rca/compare` (side-by-side run diff), `GET /api/v1/rca/incidents/{incident_id}/context` (read-only dashboard bundle w/ evidence by stance, diagnostic entropy, invariants, recommendations, `9n/18e` graph, Grafana deep link), and `GET /api/v1/rca/analyses/{analysis_id}/export?format=json|csv` (formula-safe CSV).
+- **RCA Frontend (`RcaDashboardPage.jsx`, `useRcaData.js`, `api.js`, `App.jsx`):** Full Sections A–I dashboard with race-safe `AbortController` + sequence token incident switching, `10s` read-only polling (never auto-triggers `POST /rca/analyze`), honest `HEURISTIC_SCORE` vs `probability=N/A` display, `TIED`/`DEP-ONLY` badges, interactive `9n/18e` SVG dependency graph, tabbed evidence breakdown, Shannon entropy panel, structured facts-vs-hypotheses explanation, history comparison, RBAC gating, and JSON/CSV export.
+- **Tests & Docs:** Added `tests/unit/test_module05_rca_dashboard.py` (`3/3`), `RcaDashboardPage` Vitest coverage, `docs/RCA_DASHBOARD.md`, `docs/RCA_INTEGRATION_VERIFICATION_REPORT.md`; updated `API_SPECIFICATION.md`, `PROJECT_STATUS.md`, `CHANGELOG.md`.
+
+### Verified
+- Python suite (`task-621`): **`106 passed, 0 failed`** (`158.69s`).
+- Frontend (`task-620`): **`14 passed (14)` Vitest (`10.40s`)** + **`vite build` (`2,884` modules, `10.00s`, `BUILD_EXIT=0`)**.
+- Security hygiene: **`SECURITY_HYGIENE_OK`** (`424` tracked files, `0` secret matches).
+- Live API smoke tests verified exact parity with `aura_ops` (`95` analyses, `24` incidents analyzed, `3,587` candidates, `147` available evidence refs).
+
+---
+
+## [0.12.11] — 2026-12-26 (Module 04 — Anomaly Timeline Complete Full-Stack Integration)
+
+### Added
+- **Extended Anomaly Repository & Schema (`anomaly_repo.py`, `schemas/anomaly.py`):** Added full-dataset `get_analytics()` (KPIs + `by_severity`, `by_detector`, `by_signal_type`, `by_service`, `by_metric`, hourly `trend`, `signal_breakdown`, `incident_association`), `service_names_map()`, extended `list_filtered()` (`signal_type`, `metric_or_event_key`, `has_incident`, `q`, `sort_by`, `sort_dir`), and optional `service_name` on `AnomalyDto`.
+- **New REST APIs (`backend/app/api/routes/anomalies.py`):** `GET /api/v1/anomalies/analytics`, `GET /api/v1/anomalies/timeline` (allowlisted service/metric returning `400` on invalid, real Prometheus series with gaps preserved + DB markers + Grafana deep link), `GET /api/v1/anomalies/export` (formula-injection-safe CSV), and `GET /api/v1/anomalies/{anomaly_id}/details` (deviation, linked incident/evidence/RCA, bounded redacted Loki logs via `summary_redacted`, Tempo traces, Grafana link). Enriched list/service/detail responses with `service_name`.
+- **Dedicated Frontend (`AnomalyTimelinePage.jsx`, `useAnomaliesData.js`, `api.js`, `App.jsx`):** Sections A–G with live/scheduler badges, `15m/30m/1h/6h/24h/7d/custom` ranges, RBAC `Run Detection` (`OPERATOR+`) / `Train Models` (`ADMIN`), CSV export, 8 KPI cards, interactive Recharts `LineChart` (`connectNulls={false}`) with clickable `ReferenceDot` markers, 6 analytics charts, Isolation Forest readiness table, filterable/sortable/paginated event table, and Anomaly Details drawer with incident/RCA cross-module navigation. Tiered `5s/10s/30s` polling with `AbortController`, visibility pause, focus refresh, and `401` halt (never auto-triggers detection/training).
+- **Tests & Docs:** Added `tests/unit/test_module04_anomaly_timeline.py`, `AnomalyTimelinePage` Vitest coverage, `docs/ANOMALY_TIMELINE.md`, `docs/ANOMALY_TIMELINE_VERIFICATION_REPORT.md`; updated `API_SPECIFICATION.md`, `PROJECT_STATUS.md`, `CHANGELOG.md`.
+
+### Verified
+- Python suite (`task-501`): **`103 passed, 0 failed`** (`226.99s`).
+- Frontend (`task-500`): **`13 passed (13)` Vitest (`37.19s`)** + **`vite build` (`2,882` modules, `38.11s`, `BUILD_EXIT=0`)**.
+- Security hygiene: **`SECURITY_HYGIENE_OK`** (`424` tracked files, `0` secret matches).
+- Live API smoke tests against `http://127.0.0.1:8000` verified `200`/`400`/`401`/`404` contracts and exact parity with MySQL (`56` anomalies, `16` behavioral, `40` metric, `56` linked to incidents).
+
+---
+
+## [0.12.10] — 2026-12-26 (Module 03 — Incident Monitoring Complete Full-Stack Integration)
+
+### Added
+- **Extended Incident Repository & Service (`incident_repo.py`, `incident_service.py`):** Added text search (`q`), date-range (`start_utc`/`end_utc`), sorting (`sort_by`/`sort_dir`), zero-N+1 `batch_enrichment_maps` (`service_name`, `evidence_count`, `has_rca`), `get_summary` (full-dataset KPIs + 6 chart datasets + honest `mttr_seconds`), `get_timeline`, `get_incident_details` (13-tab context), and formula-safe CSV `export_csv`.
+- **New REST APIs (`backend/app/api/routes/incidents.py`):** `GET /api/v1/incidents/summary`, `/export`, `/{id}/timeline`, `/{id}/details`; enriched `GET /api/v1/incidents`.
+- **Dedicated Frontend (`IncidentMonitoringPage.jsx`, `useIncidentsData.js`):** 6 KPI cards, 6 Recharts panels, search/service/severity/status/source/date filters, server pagination, CSV export, 13-tab lazy-loaded Incident Details with RBAC transition buttons, `5s` list / `15s` summary polling, backend-unavailable alert, and exact `incident_id` cross-module navigation (removed hardcoded `10` default).
+- **Fixed:** Reopening a `RESOLVED`/`CLOSED` incident to `INVESTIGATING` now clears `resolved_at`.
+- **Docs:** Created `INCIDENT_MONITORING.md`, `INCIDENT_LIFECYCLE.md`, `INCIDENT_MONITORING_VERIFICATION_REPORT.md`; updated `API_SPECIFICATION.md`, `PROJECT_STATUS.md`, `CHANGELOG.md`.
+
+---
+
+## [0.12.9] — 2026-12-26 (Module 02 — Service Health Complete Full-Stack Integration)
+
+### Added
+- **New Per-Service APIs (`backend/app/api/routes/services.py`):** `GET /api/v1/services/{service_id}/health` (lightweight cached single-service snapshot + `potential_impact`) and `GET /api/v1/services/{service_id}/history` (real persisted `SERVICE_HEALTH_CHANGED` transitions from `audit_events`, zero fabricated uptime).
+- **Enriched `GET /api/v1/services/{service_id}/details`:** Added `health_live`, `dependency_health` (upstream/downstream live statuses + `potential_impact`), `health_history`, dynamic `step_sec`, and deep-linked `grafana_url` (`var-service`, `from`, `to`).
+- **Enhanced `ServiceHealthPage.jsx`:** Column sorting, `MeterBar` Service Cards (CPU/Memory bars, Req/s, P95, Err %, Incidents), `Table`/`Cards`/`Graph` toggle, selected node info strip beneath the 9-node/18-edge graph, `5m/15m/30m/1h/6h/24h` time range selector, live dependency health badges, incident-ID deep link, redacted log text search, slow-trace indicator (`>= 500 ms`), and real Health History transition table.
+- **Tiered Polling:** Reuses shared `3s` `useLiveHealth` hook (zero duplicate background jobs) + `15s` grouped summary refresh on `services` page.
+- **Docs:** Created `SERVICE_HEALTH_ARCHITECTURE.md`, `SERVICE_HEALTH_API.md`, `SERVICE_HEALTH_DATA_MAPPING.md`, `SERVICE_HEALTH_PERFORMANCE.md`; updated `MODULE_02_SERVICE_HEALTH_AUDIT.md`, `SERVICE_HEALTH_VERIFICATION.md`, `API_SPECIFICATION.md`, `PROJECT_STATUS.md`, `CHANGELOG.md`.
+
+---
+
+## [0.12.8] — 2026-12-26 (Module 01 — System Overview Complete Full-Stack Integration)
+
+### Added
+- **Modular Overview API (`backend/app/services/overview_service.py`, `backend/app/api/routes/overview.py`):** `GET /api/v1/overview/summary` (`71 ms`, exact SQL aggregates) and `GET /api/v1/overview/activity` (`72 ms`, joined `service_name` & `RemediationAction` fields).
+- **Tiered Frontend Polling (`frontend/src/hooks/useOverviewData.js`):** Decoupled `10s` summary/activity, `15s` performance metrics (`30s` cached Loki errors), paired with `3s` `useLiveHealth` (`AbortController`, visibility pause, focus refresh, `401` halt, backend-unreachable banner).
+- **Complete 9-Section `OverviewPage`:** 8 clickable KPI cards (`Total`, `Healthy`, `Down`, `Degraded`, `Active Incidents`, `Anomalies`, `Behavioral Coverage`, `Pending Approvals`), `5m/15m/30m/1h/6h/24h` time ranges, deep-linked Grafana URL (`var-service`, `from/to`), 6 Recharts panels with legends, enriched Service Health Matrix (`Error %`, `Last Checked`, `View Details`), Recent Incidents, Recent Anomalies, 8 System Dependencies, Pending Approvals, and latest 5 redacted Loki errors (`UP` / `UNAVAILABLE` / `QUERY_FAILED`).
+- **Docs:** Created `SYSTEM_OVERVIEW_ARCHITECTURE.md`, `SYSTEM_OVERVIEW_DATA_MAPPING.md`, `SYSTEM_OVERVIEW_API.md`, `SYSTEM_OVERVIEW_PERFORMANCE.md`; updated `MODULE_01_SYSTEM_OVERVIEW_AUDIT.md`, `API_SPECIFICATION.md`, `PROJECT_STATUS.md`, `CHANGELOG.md`.
+
+### Improved
+- Optimized `TelemetryService.get_overview()`: parallelized dependency probes + keep-alive Grafana client, added grouped `error_ratio_pct` and `heap_pct` to `service_matrix`, added `30s` Loki error cache; cold latency improved **`2,113 ms` → `~1,382 ms`** (`13` PromQL calls vs `~29` previously).
+
+### Verified
+- Live Tempo distributed trace verified (`7aa3a8c23859e68eb267e807a3633bda`: `api-gateway` → `catalog-service`, `99 ms`, `GET /api/catalog/movies -> 200`).
+- Live Prometheus `3s` scrape accurately caught 3 stopped containers (`booking-service`, `notification-service`, `payment-service`, `Exited (143)`) while 4 running services scraped in `0.009s`.
+- Frontend Vitest: **`10/10` passed** (`npm test -- --run`, `1.63s`); production build: **`2,878` modules (`exit 0`)**.
+
+---
+
+## [0.12.7] — 2026-12-26 (Real-Time Service Health Monitoring & Automatic Dashboard Updates)
+
+### Added
+- **Backend Real-Time Health Monitor:** [realtime_health_monitor.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/services/realtime_health_monitor.py) (`RealtimeHealthMonitor`, `3s` non-overlapping `asyncio.Lock` loop, `failure_threshold=2`, `recovery_threshold=2`, `stale_after_sec=15s`, scrape timestamp deduplication, MySQL outage queue/reconciliation, deduplicated `AUTO_DETECTED` availability incidents, immutable `SERVICE_HEALTH_CHANGED` audit events).
+- **Live Health Endpoint:** `GET /api/v1/services/health/live` (auth `VIEWER+`, `<1 ms` cached snapshot, AURA-Ops dependencies incl. Alloy & OTel Collector, verified graph `impact_map`, `recent_transitions`).
+- **Prometheus Adapter & Config:** Added `get_targets_details()` with RFC3339 `lastScrape` parsing; hot-reloaded `mycinebook-services` scrape interval from `15s/5s` to `3s/2s` (`POST /-/reload`, zero Docker restart).
+- **Frontend Live Updates:** Added `useLiveHealth` hook (`3s` poll, `AbortController`, visibility pause, focus refresh, `401` halt, exponential backoff, seeded deduplicated notifications) and `LiveHealthToasts`; wired into `App.jsx`, `OverviewPage`, `ServiceHealthPage`, and dependency graph (`POTENTIAL_IMPACT` dashed amber ring).
+- **Optional Additive Migration:** [0008_realtime_service_health.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/migrations/versions/0008_realtime_service_health.py) (unapplied pending DBA credentials; runtime respects least-privilege `aura_ops_app`).
+- **Docs:** Created `REAL_TIME_SERVICE_HEALTH.md`, `SERVICE_HEALTH_STATE_MACHINE.md`, `SERVICE_FAILURE_DETECTION_REPORT.md`; updated `API_SPECIFICATION.md`, `PROJECT_STATUS.md`, `CHANGELOG.md`.
+
+### Verified
+- Targeted Python suite: **`21 passed, 0 failed`** (`test_realtime_health_monitor.py` `10/10`, `test_module02_service_health.py` `2/2`, `test_module01_system_overview.py` `2/2`, `test_health.py` `7/7`).
+- Frontend: **`9/9` Vitest (`815ms`)** + **`vite build` (`2,877` modules, `12.19s`, `RC=0`)**.
+
+---
+
 ## [0.12.6] — 2026-12-26 (Phase 12F — Security Hardening Audit, CI/CD, QA & Release Readiness)
 
 ### Added

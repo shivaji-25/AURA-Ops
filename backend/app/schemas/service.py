@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 from .common import ensure_utc_iso
 
 CriticalityTier = Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
-HealthStatus = Literal["UP", "DOWN", "DEGRADED", "UNKNOWN"]
+HealthStatus = Literal["UP", "DOWN", "DEGRADED", "UNKNOWN", "RECOVERING"]
 
 
 class ServiceDto(BaseModel):
@@ -24,10 +24,18 @@ class ServiceDto(BaseModel):
     dependency_names: list[str]
     telemetry_sources: dict[str, Any]
     health_status: str
+    health_reason: str | None = None
+    health_source: str | None = None
+    last_checked_at: datetime | None = None
+    last_success_at: datetime | None = None
+    last_failure_at: datetime | None = None
+    consecutive_failures: int = 0
+    consecutive_successes: int = 0
+    telemetry_freshness: str | None = None
     last_seen_at: datetime | None
     created_at: datetime
 
-    @field_validator("last_seen_at", "created_at", mode="before")
+    @field_validator("last_checked_at", "last_success_at", "last_failure_at", "last_seen_at", "created_at", mode="before")
     @classmethod
     def _utc(cls, v: datetime | None) -> datetime | None:
         return ensure_utc_iso(v)

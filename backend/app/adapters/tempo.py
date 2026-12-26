@@ -31,6 +31,8 @@ class SpanSummary:
     operation_name: str
     duration_ms: float | None
     is_error: bool
+    start_ms: float | None = None
+    end_ms: float | None = None
 
 
 @dataclass
@@ -134,6 +136,8 @@ class TempoAdapter:
                                 operation_name=op_name,
                                 duration_ms=dur_ms,
                                 is_error=is_err,
+                                start_ms=round(start_ns / 1e6, 3) if start_ns is not None else None,
+                                end_ms=round(end_ns / 1e6, 3) if end_ns is not None else None,
                             )
                         )
 

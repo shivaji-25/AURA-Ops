@@ -28,8 +28,35 @@ from ..schemas.telemetry import (
 
 
 _OVERVIEW_CACHE_TTL_SEC = 10.0
+_LOKI_ERRORS_CACHE_TTL_SEC = 30.0
 _overview_cache_lock = threading.Lock()
 _overview_cache: dict[tuple[str, str, int], tuple[float, dict[str, Any]]] = {}
+_loki_errors_cache: dict[tuple[str, int], tuple[float, str, list[dict[str, Any]]]] = {}
+_grafana_http_pool: httpx.Client | None = None
+_grafana_pool_lock = threading.Lock()
+
+
+def _get_grafana_client() -> httpx.Client:
+    global _grafana_http_pool
+    with _grafana_pool_lock:
+        if _grafana_http_pool is None or _grafana_http_pool.is_closed:
+            _grafana_http_pool = httpx.Client(
+                timeout=1.5,
+                limits=httpx.Limits(max_connections=4, max_keepalive_connections=4),
+            )
+        return _grafana_http_pool
+
+
+def _step_for_window(window_minutes: int) -> int:
+    if window_minutes <= 5:
+        return 15
+    if window_minutes <= 30:
+        return 30
+    if window_minutes <= 60:
+        return 60
+    if window_minutes <= 360:
+        return 300
+    return 900
 
 
 class TelemetryService:
@@ -52,7 +79,7 @@ class TelemetryService:
         if not self.grafana_url:
             return False
         try:
-            r = httpx.get(f"{self.grafana_url}/api/health", timeout=1.5)
+            r = _get_grafana_client().get(f"{self.grafana_url}/api/health")
             return r.status_code == 200
         except Exception:
             return False
@@ -72,8 +99,9 @@ class TelemetryService:
         window_minutes: int = 15,
         service_names: list[str] | None = None,
     ) -> dict[str, Any]:
-        """Aggregated System Overview telemetry (grouped PromQL + 10s TTL cache)."""
-        cache_key = (getattr(self.prometheus._client, "base_url", ""), service, window_minutes)
+        """Aggregated System Overview telemetry (parallel probes + grouped PromQL + 10s/30s caches)."""
+        query_service = "api-gateway" if service in ("ALL", "", None) else service
+        cache_key = (getattr(self.prometheus._client, "base_url", ""), query_service, window_minutes)
         now_mono = time.monotonic()
         if service_names is None:
             with _overview_cache_lock:
@@ -82,22 +110,38 @@ class TelemetryService:
                     return cached[1]
 
         end = datetime.now(timezone.utc)
-        start = end - timedelta(minutes=max(5, min(window_minutes, 1440)))
-        step_sec = 60 if window_minutes <= 60 else 300
+        win = max(5, min(window_minutes, 1440))
+        start = end - timedelta(minutes=win)
+        step_sec = _step_for_window(win)
         svcs = service_names or [
             "api-gateway", "auth-service", "catalog-service", "booking-service",
             "payment-service", "admin-service", "notification-service",
         ]
 
-        prom_up = self.prometheus.health_check()
-        loki_up = self.loki.health_check()
-        tempo_up = self.tempo.health_check()
-        grafana_up = self._check_grafana()
+        # Run dependency health probes in parallel (saves ~600-1200ms on cold overview loads)
+        with ThreadPoolExecutor(max_workers=4) as probe_pool:
+            fp = probe_pool.submit(self.prometheus.health_check)
+            fl = probe_pool.submit(self.loki.health_check)
+            ft = probe_pool.submit(self.tempo.health_check)
+            fg = probe_pool.submit(self._check_grafana)
+            prom_up = fp.result()
+            loki_up = fl.result()
+            tempo_up = ft.result()
+            grafana_up = fg.result()
+
+        prom_query_count = 0
+        prom_count_lock = threading.Lock()
+
+        def _inc_prom() -> None:
+            nonlocal prom_query_count
+            with prom_count_lock:
+                prom_query_count += 1
 
         def _range(svc: str, key: str) -> list[dict[str, Any]]:
             if not prom_up:
                 return []
             try:
+                _inc_prom()
                 sigs = self.prometheus.query_range(svc, key, start_utc=start, end_utc=end, step_sec=step_sec)
                 out = []
                 for s in sigs:
@@ -112,22 +156,26 @@ class TelemetryService:
             if not prom_up:
                 return {}
             try:
+                _inc_prom()
                 return self.prometheus.query_instant_all_services(key)
             except Exception:
                 return {}
 
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            f_cpu = pool.submit(_range, service, "process_cpu_usage")
-            f_heap = pool.submit(_range, service, "jvm_heap_used_bytes")
-            f_req = pool.submit(_range, service, "http_request_rate")
-            f_err = pool.submit(_range, service, "http_error_rate")
-            f_p95 = pool.submit(_range, service, "http_latency_p95")
-            f_db_act = pool.submit(_range, "booking-service" if service == "api-gateway" else service, "hikaricp_connections_active")
-            f_db_max = pool.submit(_range, "booking-service" if service == "api-gateway" else service, "hikaricp_connections_max")
+        db_pool_svc = "booking-service" if query_service == "api-gateway" else query_service
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            f_cpu = pool.submit(_range, query_service, "process_cpu_usage")
+            f_heap = pool.submit(_range, query_service, "jvm_heap_used_bytes")
+            f_req = pool.submit(_range, query_service, "http_request_rate")
+            f_err = pool.submit(_range, query_service, "http_error_rate")
+            f_p95 = pool.submit(_range, query_service, "http_latency_p95")
+            f_db_act = pool.submit(_range, db_pool_svc, "hikaricp_connections_active")
+            f_db_max = pool.submit(_range, db_pool_svc, "hikaricp_connections_max")
 
             f_g_cpu = pool.submit(_grouped, "process_cpu_usage")
             f_g_heap = pool.submit(_grouped, "jvm_heap_used_bytes")
+            f_g_hmax = pool.submit(_grouped, "jvm_heap_max_bytes")
             f_g_req = pool.submit(_grouped, "http_request_rate")
+            f_g_err = pool.submit(_grouped, "http_error_rate")
             f_g_p95 = pool.submit(_grouped, "http_latency_p95")
 
             cpu_pts = [{"ts": p["ts"], "value": round(p["val"] * 100.0, 3)} for p in f_cpu.result()]
@@ -144,52 +192,89 @@ class TelemetryService:
                 for p in req_raw
             ]
             p95_pts = [{"ts": p["ts"], "value": round(p["val"] * 1000.0, 2)} for p in f_p95.result()]
+            db_act_raw = f_db_act.result()
             db_max_map = {p["ts"]: p["val"] for p in f_db_max.result()}
+            # If requested db_pool_svc had no samples (e.g. booking-service stopped), leave empty honestly
             db_pool_pts = [
                 {
                     "ts": p["ts"],
                     "active": round(p["val"], 2),
+                    "max": round(db_max_map[p["ts"]], 2) if p["ts"] in db_max_map else None,
                     "utilization_pct": round((p["val"] / db_max_map[p["ts"]]) * 100.0, 2)
                     if db_max_map.get(p["ts"], 0) > 0
                     else None,
                 }
-                for p in f_db_act.result()
+                for p in db_act_raw
             ]
 
-            g_cpu, g_heap, g_req, g_p95 = f_g_cpu.result(), f_g_heap.result(), f_g_req.result(), f_g_p95.result()
+            g_cpu = f_g_cpu.result()
+            g_heap = f_g_heap.result()
+            g_hmax = f_g_hmax.result()
+            g_req = f_g_req.result()
+            g_err = f_g_err.result()
+            g_p95 = f_g_p95.result()
             matrix: dict[str, dict[str, float | None]] = {}
             for s in svcs:
-                cv, mv, rv, lv = g_cpu.get(s), g_heap.get(s), g_req.get(s), g_p95.get(s)
+                cv, mv, mh, rv, ev, lv = g_cpu.get(s), g_heap.get(s), g_hmax.get(s), g_req.get(s), g_err.get(s), g_p95.get(s)
+                err_pct = (
+                    round((ev / rv) * 100.0, 2)
+                    if (ev is not None and rv is not None and rv > 0)
+                    else (0.0 if rv == 0.0 else None)
+                )
                 matrix[s] = {
                     "cpu_pct": round(cv * 100.0, 2) if cv is not None else None,
                     "heap_mb": round(mv / (1024 * 1024), 1) if mv is not None else None,
+                    "heap_pct": round((mv / mh) * 100.0, 2) if (mv is not None and mh and mh > 0) else None,
                     "req_rate": round(rv, 3) if rv is not None else None,
                     "p95_ms": round(lv * 1000.0, 2) if lv is not None else None,
+                    "error_ratio_pct": err_pct,
                 }
 
+        # Cache redacted Loki ERROR logs for 30s so 15s chart refreshes don't hammer Loki
         recent_errors: list[dict[str, Any]] = []
+        loki_status = "UNAVAILABLE"
+        loki_cache_key = (getattr(self.loki._client, "base_url", ""), win)
         if loki_up:
-            try:
-                logs = self.loki.query_logs(severity="ERROR", start_utc=start, end_utc=end, limit=5)
-                recent_errors = [
-                    {
-                        "service": lg.service_name,
-                        "observed_at": lg.observed_at.isoformat(),
-                        "severity": lg.severity,
-                        "trace_id": lg.trace_id,
-                        "message": lg.message_redacted,
-                    }
-                    for lg in logs
-                ]
-            except Exception:
-                recent_errors = []
+            cached_logs = None
+            with _overview_cache_lock:
+                c_entry = _loki_errors_cache.get(loki_cache_key)
+                if c_entry and (time.monotonic() - c_entry[0]) < _LOKI_ERRORS_CACHE_TTL_SEC:
+                    cached_logs = c_entry
+            if cached_logs is not None:
+                loki_status, recent_errors = cached_logs[1], cached_logs[2]
+            else:
+                try:
+                    logs = self.loki.query_logs(severity="ERROR", start_utc=start, end_utc=end, limit=5)
+                    recent_errors = [
+                        {
+                            "service": lg.service_name,
+                            "observed_at": lg.observed_at.isoformat(),
+                            "severity": lg.severity,
+                            "trace_id": lg.trace_id,
+                            "message": lg.summary_redacted,
+                        }
+                        for lg in logs
+                    ]
+                    loki_status = "UP"
+                    with _overview_cache_lock:
+                        _loki_errors_cache[loki_cache_key] = (time.monotonic(), loki_status, recent_errors)
+                except Exception:
+                    recent_errors = []
+                    loki_status = "QUERY_FAILED"
+
+        grafana_base = f"{self.grafana_url}/d/cinebook-app-obs/cinebook-application-observability"
+        grafana_deep = f"{grafana_base}?var-service={query_service}&from=now-{win}m&to=now" if service not in ("ALL", "", None) else f"{grafana_base}?from=now-{win}m&to=now"
 
         payload = {
-            "service": service,
-            "db_pool_service": "booking-service" if service == "api-gateway" else service,
-            "window_minutes": window_minutes,
+            "service": query_service,
+            "requested_service": service,
+            "db_pool_service": db_pool_svc,
+            "window_minutes": win,
+            "step_sec": step_sec,
             "checked_at": end.isoformat(),
             "source_available": {"prometheus": prom_up, "loki": loki_up, "tempo": tempo_up, "grafana": grafana_up},
+            "loki_status": loki_status,
+            "prometheus_query_count": prom_query_count,
             "series": {
                 "cpu_pct": cpu_pts,
                 "jvm_heap_mb": heap_pts,
@@ -200,7 +285,7 @@ class TelemetryService:
             },
             "service_matrix": matrix,
             "recent_errors": recent_errors,
-            "grafana_url": "http://127.0.0.1:3000/d/cinebook-app-obs/cinebook-application-observability",
+            "grafana_url": grafana_deep,
         }
         if service_names is None:
             with _overview_cache_lock:

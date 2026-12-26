@@ -50,7 +50,8 @@ def analyze_parsed_trace(parsed: ParsedTrace) -> TraceEvidenceItem | None:
 
     by_id: dict[str, SpanSummary] = {s.span_id: s for s in parsed.spans if s.span_id}
     edges: set[tuple[str, str]] = set()
-    child_wait_by_svc: dict[str, float] = {}
+    child_wait_intervals_by_svc: dict[str, list[tuple[float, float]]] = {}
+    child_wait_fallback_by_svc: dict[str, float] = {}
     gross_by_svc: dict[str, float] = {}
     slowest_db_ms: float | None = None
     slowest_downstream: str | None = None
@@ -67,15 +68,20 @@ def analyze_parsed_trace(parsed: ParsedTrace) -> TraceEvidenceItem | None:
             parent = by_id[sp.parent_span_id]
             if parent.service_name != sp.service_name:
                 edges.add((parent.service_name, sp.service_name))
-                child_wait_by_svc[parent.service_name] = child_wait_by_svc.get(parent.service_name, 0.0) + dur
+                if sp.start_ms is not None and sp.end_ms is not None and sp.end_ms >= sp.start_ms:
+                    child_wait_intervals_by_svc.setdefault(parent.service_name, []).append((sp.start_ms, sp.end_ms))
+                else:
+                    child_wait_fallback_by_svc[parent.service_name] = child_wait_fallback_by_svc.get(parent.service_name, 0.0) + dur
                 if dur > slowest_downstream_ms:
                     slowest_downstream_ms = dur
                     slowest_downstream = sp.service_name
 
-    # Approximate local self time (bounded >= 0) avoiding nested double-counting
+    # Merge parallel/overlapping child span intervals so concurrent fan-out does NOT inflate wait time
     self_time: dict[str, float] = {}
     for svc, gross in gross_by_svc.items():
-        self_time[svc] = round(max(0.0, gross - child_wait_by_svc.get(svc, 0.0)), 3)
+        merged_wait = merge_intervals(child_wait_intervals_by_svc.get(svc, []))
+        wait_total = merged_wait + child_wait_fallback_by_svc.get(svc, 0.0)
+        self_time[svc] = round(max(0.0, gross - wait_total), 3)
 
     return TraceEvidenceItem(
         trace_id=parsed.trace_id,

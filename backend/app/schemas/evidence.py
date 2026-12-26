@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from .common import ensure_utc_iso
 
 EvidenceSourceType = Literal["METRIC", "LOG", "TRACE", "DEPENDENCY", "INVARIANT", "PROBE", "CONFIG"]
-EvidenceStance = Literal["SUPPORTING", "CONTRADICTING", "MISSING"]
+EvidenceStance = Literal["SUPPORTING", "CONTRADICTING", "MISSING", "NEUTRAL"]
 ExternalSystem = Literal["PROMETHEUS", "LOKI", "TEMPO", "MYSQL_RO", "HTTP_PROBE", "INTERNAL"]
 DataQuality = Literal["VALID", "MISSING", "UNAVAILABLE", "STALE", "INVALID", "DUPLICATE"]
 
@@ -40,6 +40,7 @@ class EvidenceDto(BaseModel):
     evidence_id: int
     incident_id: int | None
     service_id: int | None
+    service_name: str | None = None
     candidate_id: int | None
     source_type: str
     stance: str

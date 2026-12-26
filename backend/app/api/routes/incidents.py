@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+from typing import Any
+from urllib.parse import quote
+
 from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi.responses import PlainTextResponse
 
 from ...core.security import Principal
 from ...schemas.common import PaginatedResponse
@@ -11,10 +16,61 @@ from ...schemas.incident import (
     IncidentStatusUpdateRequest,
     IncidentUpdateRequest,
 )
-from ...services import EvidenceService, IncidentService
-from ..deps import get_evidence_service, get_incident_service, require_operator, require_viewer
+from ...services import EvidenceService, IncidentService, TelemetryService
+from ..deps import get_evidence_service, get_incident_service, get_telemetry_service, require_operator, require_viewer
 
 router = APIRouter(prefix="/incidents", tags=["incidents"])
+
+
+@router.get("/summary", summary="Full-dataset incident KPI summary and chart distributions")
+def get_incidents_summary(
+    status_filter: str | None = Query(default=None, alias="status"),
+    severity: str | None = Query(default=None),
+    primary_service_id: int | None = Query(default=None),
+    source: str | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=128),
+    start_utc: datetime | None = Query(default=None),
+    end_utc: datetime | None = Query(default=None),
+    _: Principal = Depends(require_viewer),
+    svc: IncidentService = Depends(get_incident_service),
+) -> dict[str, Any]:
+    return svc.get_summary(
+        status=status_filter,
+        severity=severity,
+        primary_service_id=primary_service_id,
+        source=source,
+        q=q,
+        start_utc=start_utc,
+        end_utc=end_utc,
+    )
+
+
+@router.get("/export", summary="Export filtered incidents as CSV (formula-injection safe)")
+def export_incidents_csv(
+    status_filter: str | None = Query(default=None, alias="status"),
+    severity: str | None = Query(default=None),
+    primary_service_id: int | None = Query(default=None),
+    source: str | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=128),
+    start_utc: datetime | None = Query(default=None),
+    end_utc: datetime | None = Query(default=None),
+    _: Principal = Depends(require_viewer),
+    svc: IncidentService = Depends(get_incident_service),
+) -> PlainTextResponse:
+    csv_text = svc.export_csv(
+        status=status_filter,
+        severity=severity,
+        primary_service_id=primary_service_id,
+        source=source,
+        q=q,
+        start_utc=start_utc,
+        end_utc=end_utc,
+    )
+    return PlainTextResponse(
+        content=csv_text,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="aura-ops-incidents.csv"'},
+    )
 
 
 @router.post("", response_model=IncidentDto, status_code=status.HTTP_201_CREATED, summary="Create manual or test incident")
@@ -26,33 +82,138 @@ def create_incident(
     return IncidentDto.model_validate(svc.create_incident(req, principal=principal))
 
 
-@router.get("", response_model=PaginatedResponse[IncidentDto], summary="List incidents with filtering & pagination")
+@router.get("", summary="List incidents with filtering, search, sorting & pagination")
 def list_incidents(
     status_filter: str | None = Query(default=None, alias="status"),
     severity: str | None = Query(default=None),
     primary_service_id: int | None = Query(default=None),
     source: str | None = Query(default=None),
     run_id: str | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=128),
+    start_utc: datetime | None = Query(default=None),
+    end_utc: datetime | None = Query(default=None),
+    sort_by: str = Query(default="started_at"),
+    sort_dir: str = Query(default="desc"),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     _: Principal = Depends(require_viewer),
     svc: IncidentService = Depends(get_incident_service),
-) -> PaginatedResponse[IncidentDto]:
-    items, total = svc.list_incidents(
+) -> dict[str, Any]:
+    items, total = svc.list_incidents_enriched(
         status=status_filter,
         severity=severity,
         primary_service_id=primary_service_id,
         source=source,
         run_id=run_id,
+        q=q,
+        start_utc=start_utc,
+        end_utc=end_utc,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
         limit=limit,
         offset=offset,
     )
-    return PaginatedResponse(
-        items=[IncidentDto.model_validate(i) for i in items],
-        total=total,
-        limit=limit,
-        offset=offset,
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+@router.get("/{incident_id}/timeline", summary="Get chronological incident timeline")
+def get_incident_timeline(
+    incident_id: int,
+    _: Principal = Depends(require_viewer),
+    svc: IncidentService = Depends(get_incident_service),
+) -> dict[str, Any]:
+    return svc.get_timeline(incident_id)
+
+
+@router.get("/{incident_id}/details", summary="Get full 13-tab incident context payload")
+def get_incident_details(
+    incident_id: int,
+    _: Principal = Depends(require_viewer),
+    svc: IncidentService = Depends(get_incident_service),
+) -> dict[str, Any]:
+    return svc.get_incident_details(incident_id)
+
+
+@router.get("/{incident_id}/telemetry", summary="On-demand Prometheus, redacted Loki, and Tempo context for an incident")
+def get_incident_telemetry(
+    incident_id: int,
+    _: Principal = Depends(require_viewer),
+    svc: IncidentService = Depends(get_incident_service),
+    telemetry: TelemetryService = Depends(get_telemetry_service),
+) -> dict[str, Any]:
+    inc = svc.get_incident(incident_id)
+    svc_names, _, _ = svc.repo.batch_enrichment_maps([incident_id])
+    svc_name = svc_names.get(inc.primary_service_id) if inc.primary_service_id else None
+    has_prom = svc_name not in (None, "frontend", "mysql-db")
+
+    start_utc = (inc.started_at.replace(tzinfo=timezone.utc) if inc.started_at else datetime.now(timezone.utc)) - timedelta(minutes=5)
+    end_utc = (inc.resolved_at.replace(tzinfo=timezone.utc) if inc.resolved_at else datetime.now(timezone.utc)) + timedelta(minutes=2)
+    now = datetime.now(timezone.utc)
+    if end_utc > now:
+        end_utc = now
+    if end_utc <= start_utc:
+        start_utc = end_utc - timedelta(minutes=15)
+
+    metrics: dict[str, Any] = {"source_available": False, "values": {}}
+    if has_prom and svc_name:
+        try:
+            ov = telemetry.get_overview(service=svc_name, window_minutes=15)
+            mat = (ov.get("service_matrix") or {}).get(svc_name, {})
+            metrics = {
+                "source_available": bool(ov.get("source_available", {}).get("prometheus")),
+                "values": mat,
+                "series": ov.get("series") or {},
+            }
+        except Exception:
+            metrics = {"source_available": False, "values": {}}
+
+    logs_res = telemetry.query_logs(service=svc_name, start_utc=start_utc, end_utc=end_utc, limit=25) if svc_name else None
+    traces_res = telemetry.query_traces(service=svc_name, limit=10) if svc_name else None
+
+    grafana_base = "http://127.0.0.1:3000"
+    dash_url = (
+        f"{grafana_base}/d/cinebook-app-obs/cinebook-application-observability?var-service={quote(svc_name)}&from=now-1h&to=now"
+        if svc_name
+        else f"{grafana_base}/d/cinebook-app-obs/cinebook-application-observability?from=now-1h&to=now"
     )
+    loki_explore = (
+        f"{grafana_base}/explore?orgId=1&left="
+        + quote(f'{{"datasource":"aura-loki","queries":[{{"refId":"A","expr":"{{service=\\"{svc_name}\\"}}"}}]}}')
+        if svc_name
+        else f"{grafana_base}/explore"
+    )
+    tempo_explore = (
+        f"{grafana_base}/explore?orgId=1&left="
+        + quote(f'{{"datasource":"aura-tempo","queries":[{{"refId":"A","queryType":"traceqlSearch"}}]}}')
+    )
+
+    return {
+        "incident_id": incident_id,
+        "service_name": svc_name,
+        "window": {"start_utc": start_utc.isoformat(), "end_utc": end_utc.isoformat()},
+        "metrics": metrics,
+        "logs": {
+            "source_available": logs_res.source_available if logs_res else False,
+            "entries": [
+                {
+                    "observed_at": lg.observed_at.isoformat(),
+                    "severity": lg.severity,
+                    "trace_id": lg.trace_id,
+                    "message": lg.summary_redacted,
+                }
+                for lg in (logs_res.signals if logs_res else [])
+            ],
+        },
+        "traces": {
+            "source_available": traces_res.source_available if traces_res else False,
+            "items": traces_res.traces if traces_res else [],
+        },
+        "grafana_links": {
+            "dashboard": dash_url,
+            "loki_explore": loki_explore,
+            "tempo_explore": tempo_explore,
+        },
+    }
 
 
 @router.get("/{incident_id}", response_model=IncidentDto, summary="Get single incident detail")

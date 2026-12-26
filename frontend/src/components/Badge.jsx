@@ -38,6 +38,9 @@ const TONE_MAP = {
   BEHAVIORAL_ANOMALY: 'badge-red',
 
   OPEN: 'badge-blue',
+  RECOVERING: 'badge-blue',
+  STARTING: 'badge-blue',
+  STALE: 'badge-amber',
   AUTO_DETECTED: 'badge-violet',
   REQUIRES_RO_DB_APPROVAL: 'badge-violet',
   COMBINED_ANOMALY: 'badge-violet',
@@ -45,6 +48,7 @@ const TONE_MAP = {
   SUPPORTING: 'badge-green',
   CONTRADICTING: 'badge-amber',
   MISSING: 'badge-muted',
+  UNAVAILABLE: 'badge-muted',
   UNKNOWN: 'badge-muted',
   NEUTRAL: 'badge-muted',
   LIKELIHOOD_UNAVAILABLE: 'badge-muted',

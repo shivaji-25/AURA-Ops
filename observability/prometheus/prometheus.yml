@@ -14,6 +14,8 @@ scrape_configs:
           service: "prometheus"
 
   - job_name: "mycinebook-services"
+    scrape_interval: 3s
+    scrape_timeout: 2s
     metrics_path: "/actuator/prometheus"
     static_configs:
       - targets: ["api-gateway:9091"]

@@ -30,6 +30,53 @@ class MetricTemplate:
     description: str
 
 
+@dataclass(frozen=True)
+class PrometheusTargetSnapshot:
+    service: str
+    health: str  # UP | DOWN | UNKNOWN
+    last_scrape_at: datetime | None
+    last_scrape_duration_ms: float | None
+    scrape_interval_sec: float | None
+    last_error: str | None
+    scrape_url: str | None
+
+
+def _parse_rfc3339(value: Any) -> datetime | None:
+    if not value or not isinstance(value, str):
+        return None
+    if value.startswith("0001-01-01"):
+        return None
+    try:
+        cleaned = value.replace("Z", "+00:00")
+        # Truncate fractional seconds beyond 6 digits (Python 3.14 handles up to 6 cleanly across formats)
+        if "." in cleaned:
+            head, rest = cleaned.split(".", 1)
+            tz_idx = max(rest.find("+"), rest.find("-"))
+            if tz_idx != -1:
+                frac, tz = rest[:tz_idx], rest[tz_idx:]
+                cleaned = f"{head}.{frac[:6]}{tz}"
+        dt = datetime.fromisoformat(cleaned)
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def _parse_duration_sec(value: Any) -> float | None:
+    if not value or not isinstance(value, str):
+        return None
+    s = value.strip().lower()
+    try:
+        if s.endswith("ms"):
+            return float(s[:-2]) / 1000.0
+        if s.endswith("s"):
+            return float(s[:-1])
+        if s.endswith("m"):
+            return float(s[:-1]) * 60.0
+        return float(s)
+    except ValueError:
+        return None
+
+
 # Verified Phase 3 metric names — NO arbitrary raw PromQL accepted from API clients.
 METRIC_TEMPLATES: dict[str, MetricTemplate] = {
     "service_up": MetricTemplate(
@@ -251,3 +298,28 @@ class PrometheusAdapter:
                 health = str(target.get("health", "unknown")).lower()
                 statuses[svc] = "UP" if health == "up" else ("DOWN" if health == "down" else "UNKNOWN")
         return statuses
+
+    def get_targets_details(self) -> dict[str, PrometheusTargetSnapshot]:
+        """Return detailed target snapshots including lastScrape timestamps for deduplicated health checks."""
+        payload = self._client.get_json("/api/v1/targets")
+        active = payload.get("data", {}).get("activeTargets", [])
+        snapshots: dict[str, PrometheusTargetSnapshot] = {}
+        for target in active:
+            svc = target.get("labels", {}).get("service")
+            if svc not in ALLOWED_PROMETHEUS_SERVICES:
+                continue
+            raw_health = str(target.get("health", "unknown")).lower()
+            health = "UP" if raw_health == "up" else ("DOWN" if raw_health == "down" else "UNKNOWN")
+            dur = target.get("lastScrapeDuration")
+            dur_ms = round(float(dur) * 1000.0, 2) if isinstance(dur, (int, float)) else None
+            raw_err = str(target.get("lastError") or "").strip()
+            snapshots[svc] = PrometheusTargetSnapshot(
+                service=svc,
+                health=health,
+                last_scrape_at=_parse_rfc3339(target.get("lastScrape")),
+                last_scrape_duration_ms=dur_ms,
+                scrape_interval_sec=_parse_duration_sec(target.get("scrapeInterval")),
+                last_error=raw_err[:240] if raw_err else None,
+                scrape_url=target.get("scrapeUrl"),
+            )
+        return snapshots

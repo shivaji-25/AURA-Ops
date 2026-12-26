@@ -5,11 +5,22 @@ import {
 } from 'lucide-react';
 import { api, setUnauthorizedHandler } from './services/api';
 import { Badge } from './components/Badge';
+import { LiveHealthToasts } from './components/LiveHealthToasts';
+import { useLiveHealth } from './hooks/useLiveHealth';
+import { useOverviewData } from './hooks/useOverviewData';
+import { useIncidentsData } from './hooks/useIncidentsData';
+import { useAnomaliesData } from './hooks/useAnomaliesData';
+import { useRcaData } from './hooks/useRcaData';
+import { useEvidenceData } from './hooks/useEvidenceData';
 import { LoginPage } from './pages/LoginPage';
 import { UsersPage } from './pages/UsersPage';
-import { AnomaliesPage, IncidentsPage, OverviewPage } from './pages/MonitoringPages';
+import { OverviewPage } from './pages/MonitoringPages';
+import { IncidentMonitoringPage } from './pages/IncidentMonitoringPage';
+import { AnomalyTimelinePage } from './pages/AnomalyTimelinePage';
+import { RcaDashboardPage } from './pages/RcaDashboardPage';
+import { EvidenceExplorerPage } from './pages/EvidenceExplorerPage';
 import { ServiceHealthPage } from './pages/ServiceHealthPage';
-import { DiagnosticsPage, EvidencePage, InvariantsPage, RcaPage } from './pages/DiagnosisPages';
+import { DiagnosticsPage, InvariantsPage } from './pages/DiagnosisPages';
 import { ApprovalsPage, AuditPage, RecommendationsPage, VerificationPage } from './pages/RemediationPages';
 
 const NAV = [
@@ -42,7 +53,43 @@ export default function App() {
   const [page, setPage] = useState('overview');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [selectedIncidentId, setSelectedIncidentId] = useState(10);
+  const [selectedIncidentId, setSelectedIncidentId] = useState(null);
+  const [selectedIncidentDetail, setSelectedIncidentDetail] = useState(null);
+  const [incidentDetailLoading, setIncidentDetailLoading] = useState(false);
+  const [incidentTelemetry, setIncidentTelemetry] = useState(null);
+  const [incidentTelemetryLoading, setIncidentTelemetryLoading] = useState(false);
+  const incDetailAbortRef = useRef(null);
+  const incTelAbortRef = useRef(null);
+  const [incidentFilters, setIncidentFilters] = useState({
+    status: 'ALL', severity: 'ALL', primary_service_id: '', source: 'ALL', q: '', range: 'ALL',
+    custom_start: '', custom_end: '', sort_by: 'started_at', sort_dir: 'desc', limit: 25, offset: 0,
+  });
+  const [anomalyFilters, setAnomalyFilters] = useState({
+    service_id: '', severity: 'ALL', detector_name: 'ALL', signal_type: 'ALL',
+    has_incident: '', q: '', range: 'ALL', custom_start: '', custom_end: '',
+    sort_by: 'detected_at', sort_dir: 'desc', limit: 25, offset: 0,
+  });
+  const [rcaFilters, setRcaFilters] = useState({
+    q: '', service_id: '', severity: 'ALL', status: 'ALL', limit: 15, offset: 0,
+  });
+  const [rcaCompareResult, setRcaCompareResult] = useState(null);
+  const [evidenceFilters, setEvidenceFilters] = useState({
+    q: '', incident_id: '', service_id: '', source_type: 'ALL', external_system: 'ALL',
+    stance: 'ALL', data_quality_status: 'ALL', trace_id: '', range: 'ALL',
+    sort_by: 'observed_at', sort_dir: 'desc', limit: 25, offset: 0,
+  });
+  const [selectedEvidenceDetail, setSelectedEvidenceDetail] = useState(null);
+  const [evidenceDetailLoading, setEvidenceDetailLoading] = useState(false);
+  const [traceCorrelation, setTraceCorrelation] = useState(null);
+  const [traceLoading, setTraceLoading] = useState(false);
+  const evDetailAbortRef = useRef(null);
+  const traceAbortRef = useRef(null);
+  const [tlService, setTlService] = useState('api-gateway');
+  const [tlMetric, setTlMetric] = useState('http_latency_p95');
+  const [tlWindow, setTlWindow] = useState(60);
+  const [selectedAnomalyDetail, setSelectedAnomalyDetail] = useState(null);
+  const [anomalyDetailLoading, setAnomalyDetailLoading] = useState(false);
+  const anomDetailAbortRef = useRef(null);
   const [overviewService, setOverviewService] = useState('api-gateway');
   const [overviewWindow, setOverviewWindow] = useState(15);
   const [svcWindow, setSvcWindow] = useState(15);
@@ -70,6 +117,85 @@ export default function App() {
     });
     return () => setUnauthorizedHandler(null);
   }, []);
+
+  // Single shared lightweight real-time health monitor poller (3s interval).
+  const liveHealth = useLiveHealth({
+    enabled: Boolean(user) && autoRefresh,
+    intervalMs: 3000,
+  });
+
+  // Decoupled tiered polling for System Overview (summary/activity 10s, metrics 15s, Loki errors 30s cached).
+  const overviewData = useOverviewData({
+    enabled: Boolean(user) && page === 'overview' && autoRefresh,
+    service: overviewService,
+    windowMinutes: overviewWindow,
+  });
+
+  // Compute start_utc / end_utc query params from selected Incident Monitoring date range preset.
+  const incidentQueryParams = React.useMemo(() => {
+    const { range, custom_start, custom_end, ...rest } = incidentFilters;
+    if (range === 'custom') {
+      const out = { ...rest };
+      if (custom_start) out.start_utc = new Date(custom_start).toISOString();
+      if (custom_end) out.end_utc = new Date(custom_end).toISOString();
+      return out;
+    }
+    const mins = { '15m': 15, '1h': 60, '6h': 360, '24h': 1440, '7d': 10080 }[range];
+    if (mins) {
+      return { ...rest, start_utc: new Date(Date.now() - mins * 60 * 1000).toISOString() };
+    }
+    return rest;
+  }, [incidentFilters]);
+
+  // Decoupled lightweight polling for Module 03 Incident Monitoring (list 5s, summary/charts 15s).
+  const incidentsData = useIncidentsData({
+    enabled: Boolean(user) && page === 'incidents' && autoRefresh,
+    filters: incidentQueryParams,
+  });
+
+  const anomalyQueryParams = React.useMemo(() => {
+    const { range, custom_start, custom_end, ...rest } = anomalyFilters;
+    if (range === 'custom') {
+      const out = { ...rest };
+      if (custom_start) out.from_utc = new Date(custom_start).toISOString();
+      if (custom_end) out.to_utc = new Date(custom_end).toISOString();
+      return out;
+    }
+    const mins = { '15m': 15, '30m': 30, '1h': 60, '6h': 360, '24h': 1440, '7d': 10080 }[range];
+    if (mins) return { ...rest, from_utc: new Date(Date.now() - mins * 60 * 1000).toISOString() };
+    return rest;
+  }, [anomalyFilters]);
+
+  // Decoupled polling for Module 04 Anomaly Timeline (list/analytics 5s, timeline 10s, models 30s).
+  const anomaliesData = useAnomaliesData({
+    enabled: Boolean(user) && page === 'anomalies' && autoRefresh,
+    filters: anomalyQueryParams,
+    timelineService: tlService,
+    timelineMetric: tlMetric,
+    timelineWindow: tlWindow,
+  });
+
+  // Decoupled race-safe polling for Module 05 Root-Cause Analysis (10s read-only; never auto-analyzes).
+  const rcaData = useRcaData({
+    enabled: Boolean(user) && page === 'rca',
+    filters: rcaFilters,
+    selectedIncidentId,
+    onAutoSelect: (incId) => setSelectedIncidentId(incId),
+  });
+
+  const evidenceQueryParams = React.useMemo(() => {
+    const { range, ...rest } = evidenceFilters;
+    const mins = { '15m': 15, '30m': 30, '1h': 60, '6h': 360, '24h': 1440, '7d': 10080 }[range];
+    if (mins) return { ...rest, from_utc: new Date(Date.now() - mins * 60 * 1000).toISOString() };
+    return rest;
+  }, [evidenceFilters]);
+
+  // Decoupled read-only polling for Module 06 Evidence Explorer (10s list/summary, 20s timeline/recovery).
+  const evidenceData = useEvidenceData({
+    enabled: Boolean(user) && page === 'evidence' && autoRefresh,
+    filters: evidenceQueryParams,
+    timelineIncidentId: evidenceFilters.incident_id ? Number(evidenceFilters.incident_id) : null,
+  });
 
   // Probe existing cookie session once on initial mount.
   useEffect(() => {
@@ -154,14 +280,16 @@ export default function App() {
         ]);
 
         const incList = Array.isArray(incs) ? incs : (incs?.items || []);
-        const targetId = selectedIncidentId || incList[0]?.incident_id || 10;
+        const targetId = selectedIncidentId || incList[0]?.incident_id;
 
-        const [rcaLatest, evidence, diagHistory, remediationHistory] = await Promise.all([
-          api.rcaLatest(targetId).catch(() => null),
-          api.incidentEvidence(targetId).catch(() => ({ items: [] })),
-          api.diagnosticHistory(targetId).catch(() => []),
-          api.remediationHistory(targetId).catch(() => null),
-        ]);
+        const [rcaLatest, evidence, diagHistory, remediationHistory] = targetId
+          ? await Promise.all([
+              api.rcaLatest(targetId).catch(() => null),
+              api.incidentEvidence(targetId).catch(() => ({ items: [] })),
+              api.diagnosticHistory(targetId).catch(() => []),
+              api.remediationHistory(targetId).catch(() => null),
+            ])
+          : [null, { items: [] }, [], null];
 
         let diagDetail = null;
         if (Array.isArray(diagHistory) && diagHistory[0]?.session_id) {
@@ -204,13 +332,71 @@ export default function App() {
 
   useEffect(() => {
     if (!user) return undefined;
+    // System Overview & Incident Monitoring manage their own decoupled tiered polling hooks.
+    if (page === 'overview') return undefined;
+    if (page === 'incidents' || page === 'anomalies' || page === 'rca' || page === 'evidence') {
+      // Load services list once for filter dropdown
+      api.services().then((svcs) => {
+        setData((prev) => ({ ...prev, services: Array.isArray(svcs) ? svcs : (svcs?.items || []) }));
+      }).catch(() => {});
+      return undefined;
+    }
     loadAll(page);
     if (!autoRefresh) return undefined;
+    // Service Health refreshes grouped metrics every 15s while live health updates every 3s via useLiveHealth.
+    const intervalMs = page === 'services' ? 15000 : 30000;
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') loadAll(page);
-    }, 30000);
+    }, intervalMs);
     return () => clearInterval(timer);
   }, [user, page, autoRefresh, loadAll]);
+
+  const loadIncidentDetail = async (incId) => {
+    setSelectedIncidentId(incId);
+    setIncidentTelemetry(null);
+    if (incDetailAbortRef.current) incDetailAbortRef.current.abort();
+    const ctrl = new AbortController();
+    incDetailAbortRef.current = ctrl;
+    setIncidentDetailLoading(true);
+    try {
+      const res = await api.incidentDetails(incId, { signal: ctrl.signal });
+      setSelectedIncidentDetail(res);
+    } catch (e) {
+      if (e.name !== 'AbortError') setError(e.message || 'Failed to load incident details.');
+    } finally {
+      if (incDetailAbortRef.current === ctrl) setIncidentDetailLoading(false);
+    }
+  };
+
+  const loadAnomalyDetail = async (anomId) => {
+    if (anomDetailAbortRef.current) anomDetailAbortRef.current.abort();
+    const ctrl = new AbortController();
+    anomDetailAbortRef.current = ctrl;
+    setAnomalyDetailLoading(true);
+    try {
+      const res = await api.anomalyDetails(anomId, { signal: ctrl.signal });
+      setSelectedAnomalyDetail(res);
+    } catch (e) {
+      if (e.name !== 'AbortError') setError(e.message || 'Failed to load anomaly details.');
+    } finally {
+      if (anomDetailAbortRef.current === ctrl) setAnomalyDetailLoading(false);
+    }
+  };
+
+  const loadIncidentTelemetry = async (incId) => {
+    if (incTelAbortRef.current) incTelAbortRef.current.abort();
+    const ctrl = new AbortController();
+    incTelAbortRef.current = ctrl;
+    setIncidentTelemetryLoading(true);
+    try {
+      const res = await api.incidentTelemetry(incId, { signal: ctrl.signal });
+      setIncidentTelemetry(res);
+    } catch (e) {
+      if (e.name !== 'AbortError') setError(e.message || 'Failed to load incident telemetry.');
+    } finally {
+      if (incTelAbortRef.current === ctrl) setIncidentTelemetryLoading(false);
+    }
+  };
 
   const loadServiceDetail = async (serviceId, win = svcWindow) => {
     if (detailAbortRef.current) detailAbortRef.current.abort();
@@ -317,19 +503,45 @@ export default function App() {
         <main className="content">
           {error && <div className="banner-err">{error}</div>}
           {notice && <div className="banner-info">{notice}</div>}
+          <LiveHealthToasts
+            notifications={liveHealth.notifications}
+            onDismiss={liveHealth.dismissNotification}
+            onOpenIncident={(incId) => {
+              setSelectedIncidentId(incId);
+              setPage('rca');
+            }}
+          />
 
           {page === 'overview' && (
             <OverviewPage
               data={data}
+              liveHealth={liveHealth.snapshot}
+              liveConnection={liveHealth.connectionState}
+              overviewSummary={overviewData.summary}
+              overviewActivity={overviewData.activity}
+              overviewMetrics={overviewData.metrics}
+              metricsLoading={overviewData.metricsLoading}
+              backendUnavailable={overviewData.backendUnavailable || liveHealth.connectionState === 'disconnected'}
               user={user}
               overviewService={overviewService}
               overviewWindow={overviewWindow}
               autoRefresh={autoRefresh}
-              lastUpdated={lastUpdated}
+              lastUpdated={liveHealth.lastUpdated || overviewData.lastUpdated || lastUpdated}
               onServiceChange={setOverviewService}
               onWindowChange={setOverviewWindow}
               onToggleAutoRefresh={() => setAutoRefresh((v) => !v)}
-              onRefresh={() => loadAll('overview')}
+              onRefresh={() => {
+                liveHealth.refreshNow();
+                overviewData.refreshAll();
+              }}
+              onSelectIncident={(incId) => {
+                setSelectedIncidentId(incId);
+                setPage('rca');
+              }}
+              onSelectService={(svcId) => {
+                setPage('services');
+                loadServiceDetail(svcId, svcWindow);
+              }}
               onNavigate={setPage}
               onLogout={handleLogout}
             />
@@ -338,39 +550,258 @@ export default function App() {
             <ServiceHealthPage
               services={data.services}
               healthSummary={data.servicesHealthSummary}
+              liveHealth={liveHealth.snapshot}
+              liveConnection={liveHealth.connectionState}
               graph={data.graph}
               selectedDetail={selectedServiceDetail}
               detailLoading={serviceDetailLoading}
               windowMinutes={svcWindow}
               autoRefresh={autoRefresh}
-              lastUpdated={lastUpdated}
+              lastUpdated={liveHealth.lastUpdated || lastUpdated}
               onWindowChange={(w) => {
                 setSvcWindow(w);
                 if (selectedServiceDetail?.service?.service_id) loadServiceDetail(selectedServiceDetail.service.service_id, w);
               }}
               onToggleAutoRefresh={() => setAutoRefresh((v) => !v)}
-              onRefresh={() => loadAll('services')}
+              onRefresh={() => {
+                liveHealth.refreshNow();
+                loadAll('services');
+              }}
               onSelectService={(id) => loadServiceDetail(id, svcWindow)}
+              onSelectIncident={(incId) => {
+                setSelectedIncidentId(incId);
+                setPage('rca');
+              }}
               onCloseDetail={() => setSelectedServiceDetail(null)}
               onNavigate={setPage}
             />
           )}
           {page === 'incidents' && (
-            <IncidentsPage
-              incidents={data.incidents}
+            <IncidentMonitoringPage
+              items={incidentsData.items}
+              total={incidentsData.total}
+              summary={incidentsData.summary}
+              services={data.services}
+              filters={incidentFilters}
+              onFiltersChange={setIncidentFilters}
+              selectedDetail={selectedIncidentDetail}
+              detailLoading={incidentDetailLoading}
+              incidentTelemetry={incidentTelemetry}
+              telemetryLoading={incidentTelemetryLoading}
+              onLoadTelemetry={(id) => loadIncidentTelemetry(id)}
               selectedIncidentId={selectedIncidentId}
-              onSelectIncident={(id) => { setSelectedIncidentId(id); setPage('rca'); }}
+              userRole={user?.role || 'VIEWER'}
+              autoRefresh={autoRefresh}
+              backendUnavailable={incidentsData.backendUnavailable}
+              lastUpdated={incidentsData.lastUpdated}
+              onToggleAutoRefresh={() => setAutoRefresh((v) => !v)}
+              onRefresh={incidentsData.refreshAll}
+              onExportCsv={async () => {
+                try {
+                  const csv = await api.incidentsExportCsv(incidentQueryParams);
+                  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = 'aura-ops-incidents.csv';
+                  a.click();
+                  URL.revokeObjectURL(url);
+                } catch (e) { setError(e.message || 'CSV export failed.'); }
+              }}
+              onSelectIncident={(id) => loadIncidentDetail(id)}
+              onCloseDetail={() => setSelectedIncidentDetail(null)}
+              onTransitionStatus={async (id, targetStatus, rationale) => {
+                await act(async () => {
+                  await api.updateIncidentStatus(id, targetStatus, rationale);
+                  await loadIncidentDetail(id);
+                  incidentsData.refreshAll();
+                }, `Incident #${id} transitioned to ${targetStatus}.`, `inc:${id}:${targetStatus}`);
+              }}
+              onNavigateModule={(targetPage, incId) => {
+                if (incId) setSelectedIncidentId(incId);
+                setPage(targetPage);
+              }}
+              onOpenService={(svcId) => {
+                setPage('services');
+                loadServiceDetail(svcId, svcWindow);
+              }}
             />
           )}
-          {page === 'anomalies' && <AnomaliesPage anomalies={data.anomalies} models={data.models} />}
+          {page === 'anomalies' && (
+            <AnomalyTimelinePage
+              items={anomaliesData.items}
+              total={anomaliesData.total}
+              analytics={anomaliesData.analytics}
+              timeline={anomaliesData.timeline}
+              models={anomaliesData.models}
+              detStatus={anomaliesData.detStatus}
+              services={data.services}
+              filters={anomalyFilters}
+              onFiltersChange={setAnomalyFilters}
+              timelineService={tlService}
+              timelineMetric={tlMetric}
+              timelineWindow={tlWindow}
+              onTimelineChange={(svc, met, win) => { setTlService(svc); setTlMetric(met); setTlWindow(win); }}
+              selectedDetail={selectedAnomalyDetail}
+              detailLoading={anomalyDetailLoading}
+              userRole={user?.role || 'VIEWER'}
+              autoRefresh={autoRefresh}
+              backendUnavailable={anomaliesData.backendUnavailable}
+              lastUpdated={anomaliesData.lastUpdated}
+              busyAction={busyActionKey === 'det:run' ? 'run' : (busyActionKey === 'det:train' ? 'train' : null)}
+              onToggleAutoRefresh={() => setAutoRefresh((v) => !v)}
+              onRefresh={anomaliesData.refreshAll}
+              onRunDetection={() => act(async () => {
+                await api.runDetection({ window_minutes: 30, step_sec: 15 });
+                anomaliesData.refreshAll();
+              }, 'Anomaly detection sweep completed.', 'det:run')}
+              onTrainModels={() => act(async () => {
+                await api.trainModels({ window_minutes: 60, step_sec: 15 });
+                anomaliesData.refreshAll();
+              }, 'Isolation Forest models trained from real telemetry.', 'det:train')}
+              onExportCsv={async () => {
+                try {
+                  const csv = await api.anomaliesExportCsv(anomalyQueryParams);
+                  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = 'aura-ops-anomalies.csv';
+                  a.click();
+                  URL.revokeObjectURL(url);
+                } catch (e) { setError(e.message || 'CSV export failed.'); }
+              }}
+              onSelectAnomaly={(id) => loadAnomalyDetail(id)}
+              onCloseDetail={() => setSelectedAnomalyDetail(null)}
+              onOpenIncident={(incId) => { setPage('incidents'); loadIncidentDetail(incId); }}
+              onOpenRca={(incId) => { setSelectedIncidentId(incId); setPage('rca'); }}
+            />
+          )}
           {page === 'rca' && (
-            <RcaPage
-              incidentId={selectedIncidentId}
-              rcaLatest={data.rcaLatest}
-              onAnalyze={() => act(() => api.rcaAnalyze(selectedIncidentId), `RCA executed for incident #${selectedIncidentId}.`)}
+            <RcaDashboardPage
+              summary={rcaData.summary}
+              incidents={rcaData.incidents}
+              incidentsTotal={rcaData.incidentsTotal}
+              services={data.services}
+              filters={rcaFilters}
+              onFiltersChange={setRcaFilters}
+              selectedIncidentId={selectedIncidentId}
+              onSelectIncident={(incId) => { setSelectedIncidentId(incId); setRcaCompareResult(null); }}
+              context={rcaData.context}
+              contextLoading={rcaData.contextLoading}
+              liveHealth={liveHealth.snapshot}
+              userRole={user?.role || 'VIEWER'}
+              autoRefresh={autoRefresh}
+              backendUnavailable={rcaData.backendUnavailable}
+              lastUpdated={rcaData.lastUpdated}
+              busyAction={busyActionKey === 'rca:analyze' ? 'analyze' : null}
+              onToggleAutoRefresh={() => setAutoRefresh((v) => !v)}
+              onRefresh={rcaData.refreshAll}
+              onRunAnalysis={(incId) => act(async () => {
+                await api.rcaAnalyze(incId, {});
+                rcaData.refreshAll();
+              }, `RCA executed for incident #${incId}.`, 'rca:analyze')}
+              onCompare={async (baseId, targetId) => {
+                try {
+                  const res = await api.rcaCompare(baseId, targetId);
+                  setRcaCompareResult(res);
+                } catch (e) { setError(e.message || 'Analysis comparison failed.'); }
+              }}
+              compareResult={rcaCompareResult}
+              onExportReport={async (analysisId, fmt) => {
+                try {
+                  const text = await api.rcaExportReport(analysisId, fmt);
+                  const mime = fmt === 'csv' ? 'text/csv;charset=utf-8;' : 'application/json;charset=utf-8;';
+                  const blob = new Blob([text], { type: mime });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `aura-ops-${analysisId}.${fmt}`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                } catch (e) { setError(e.message || 'RCA export failed.'); }
+              }}
+              onNavigate={(targetPage, incId) => {
+                if (incId) setSelectedIncidentId(incId);
+                setPage(targetPage);
+              }}
+              onOpenServiceByName={(svcName) => {
+                const match = data.services.find((s) => s.name === svcName);
+                if (match) {
+                  setPage('services');
+                  loadServiceDetail(match.service_id, svcWindow);
+                }
+              }}
             />
           )}
-          {page === 'evidence' && <EvidencePage incidentId={selectedIncidentId} evidence={data.evidence} />}
+          {page === 'evidence' && (
+            <EvidenceExplorerPage
+              items={evidenceData.items}
+              total={evidenceData.total}
+              summary={evidenceData.summary}
+              timeline={evidenceData.timeline}
+              recovery={evidenceData.recovery}
+              services={data.services}
+              filters={evidenceFilters}
+              onFiltersChange={setEvidenceFilters}
+              selectedIncidentId={selectedIncidentId}
+              selectedDetail={selectedEvidenceDetail}
+              detailLoading={evidenceDetailLoading}
+              traceCorrelation={traceCorrelation}
+              traceLoading={traceLoading}
+              autoRefresh={autoRefresh}
+              backendUnavailable={evidenceData.backendUnavailable}
+              lastUpdated={evidenceData.lastUpdated}
+              onToggleAutoRefresh={() => setAutoRefresh((v) => !v)}
+              onRefresh={evidenceData.refreshAll}
+              onExportCsv={async () => {
+                try {
+                  const csv = await api.evidenceExportCsv(evidenceQueryParams);
+                  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = 'aura-ops-evidence.csv';
+                  a.click();
+                  URL.revokeObjectURL(url);
+                } catch (e) { setError(e.message || 'Evidence CSV export failed.'); }
+              }}
+              onSelectEvidence={async (evId) => {
+                if (evDetailAbortRef.current) evDetailAbortRef.current.abort();
+                const ctrl = new AbortController();
+                evDetailAbortRef.current = ctrl;
+                setEvidenceDetailLoading(true);
+                try {
+                  const res = await api.evidenceDetails(evId, { signal: ctrl.signal });
+                  setSelectedEvidenceDetail(res);
+                } catch (e) {
+                  if (e.name !== 'AbortError') setError(e.message || 'Failed to load evidence details.');
+                } finally {
+                  if (evDetailAbortRef.current === ctrl) setEvidenceDetailLoading(false);
+                }
+              }}
+              onCloseDetail={() => setSelectedEvidenceDetail(null)}
+              onCorrelateTrace={async (traceId) => {
+                if (traceAbortRef.current) traceAbortRef.current.abort();
+                const ctrl = new AbortController();
+                traceAbortRef.current = ctrl;
+                setTraceLoading(true);
+                try {
+                  const res = await api.evidenceCorrelateTrace(traceId, { signal: ctrl.signal });
+                  setTraceCorrelation(res);
+                } catch (e) {
+                  if (e.name !== 'AbortError') setError(e.message || 'Failed to correlate trace.');
+                } finally {
+                  if (traceAbortRef.current === ctrl) setTraceLoading(false);
+                }
+              }}
+              onCloseTrace={() => setTraceCorrelation(null)}
+              onNavigate={(targetPage, incId) => {
+                if (incId) setSelectedIncidentId(incId);
+                setPage(targetPage);
+              }}
+            />
+          )}
           {page === 'diagnostics' && (
             <DiagnosticsPage
               incidentId={selectedIncidentId}

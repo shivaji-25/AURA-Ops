@@ -83,6 +83,22 @@ class Settings(BaseSettings):
     aura_ro_db_name: str = "aura_ops_ro_views"
     aura_ro_query_timeout_seconds: float = Field(default=5.0, ge=0.5, le=30.0)
 
+    # Real-Time Service Health Monitor Settings
+    health_monitor_enabled: bool = True
+    health_check_interval_seconds: float = Field(default=3.0, ge=1.0, le=60.0)
+    health_check_timeout_seconds: float = Field(default=2.0, ge=0.5, le=15.0)
+    health_failure_threshold: int = Field(default=2, ge=1, le=10)
+    health_recovery_threshold: int = Field(default=2, ge=1, le=10)
+    health_max_concurrency: int = Field(default=4, ge=1, le=16)
+    health_stale_after_seconds: float = Field(default=15.0, ge=5.0, le=300.0)
+    health_dependency_check_interval_seconds: float = Field(default=9.0, ge=3.0, le=120.0)
+    health_mysql_probe_enabled: bool = True
+    health_frontend_probe_enabled: bool = True
+    health_frontend_url: str = "http://localhost:80/"
+    health_alloy_url: str = "http://127.0.0.1:12345"
+    health_otel_collector_url: str = ""  # Internal-only by default (4317/4318 not published)
+    health_incident_cooldown_seconds: int = Field(default=60, ge=10, le=3600)
+
     model_config = SettingsConfigDict(
         env_file=("backend/.env", ".env"),
         env_file_encoding="utf-8",

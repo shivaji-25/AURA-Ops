@@ -14,6 +14,7 @@ class AnomalyDto(BaseModel):
 
     anomaly_id: int
     service_id: int
+    service_name: str | None = None
     incident_id: int | None
     evidence_id: int | None
     signal_type: str
