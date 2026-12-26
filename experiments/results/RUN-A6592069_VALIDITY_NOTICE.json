@@ -1,0 +1,12 @@
+{
+  "dataset_file": "RUN-A6592069.json",
+  "csv_file": "RUN-A6592069.csv",
+  "historical_preserved_unchanged": true,
+  "invalid_for_rca_accuracy_evaluation": true,
+  "reason": "In Phase 11 runner version prior to Phase 12B containment, scenarios F02-F11 assigned rca_top_candidate=ground_truth_fault and rca_ground_truth_rank=1 without executing RcaEngine.",
+  "classification_correction": {
+    "F01": "Original label LIVE_ISOLATED should be interpreted as LIVE_DEV_MEASUREMENT (shared localhost:8080 dev stack, read-only)."
+  },
+  "remediation_phase": "Phase 12D (execute real RcaEngine without ground-truth leakage)",
+  "recorded_at_utc": "2026-12-25T13:45:00+00:00"
+}

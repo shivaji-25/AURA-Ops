@@ -1,0 +1,218 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any
+
+import httpx
+
+from ..normalization import NormalizedSignal, normalize_metric_sample
+from .http_base import AdapterQueryError, HttpTelemetryClient
+
+ALLOWED_PROMETHEUS_SERVICES = frozenset(
+    {
+        "api-gateway",
+        "auth-service",
+        "catalog-service",
+        "booking-service",
+        "payment-service",
+        "notification-service",
+        "admin-service",
+    }
+)
+
+
+@dataclass(frozen=True)
+class MetricTemplate:
+    key: str
+    promql_template: str
+    unit: str
+    description: str
+
+
+# Verified Phase 3 metric names — NO arbitrary raw PromQL accepted from API clients.
+METRIC_TEMPLATES: dict[str, MetricTemplate] = {
+    "service_up": MetricTemplate(
+        key="service_up",
+        promql_template='up{{job="mycinebook-services", service="{service}"}}',
+        unit="state",
+        description="Prometheus scrape availability (1=UP, 0=DOWN)",
+    ),
+    "http_requests_total": MetricTemplate(
+        key="http_requests_total",
+        promql_template='sum(http_server_requests_seconds_count{{job="mycinebook-services", service="{service}"}})',
+        unit="count",
+        description="Cumulative HTTP server request count",
+    ),
+    "http_request_rate": MetricTemplate(
+        key="http_request_rate",
+        promql_template='sum(rate(http_server_requests_seconds_count{{job="mycinebook-services", service="{service}"}}[1m]))',
+        unit="req/s",
+        description="1m request throughput",
+    ),
+    "http_error_rate": MetricTemplate(
+        key="http_error_rate",
+        promql_template='sum(rate(http_server_requests_seconds_count{{job="mycinebook-services", service="{service}", outcome=~"CLIENT_ERROR|SERVER_ERROR"}}[1m]))',
+        unit="req/s",
+        description="1m HTTP 4xx/5xx error rate",
+    ),
+    "http_latency_p95": MetricTemplate(
+        key="http_latency_p95",
+        promql_template='histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{{job="mycinebook-services", service="{service}"}}[1m])))',
+        unit="s",
+        description="1m p95 HTTP response latency",
+    ),
+    "jvm_heap_used_bytes": MetricTemplate(
+        key="jvm_heap_used_bytes",
+        promql_template='sum(jvm_memory_used_bytes{{job="mycinebook-services", service="{service}", area="heap"}})',
+        unit="bytes",
+        description="JVM heap memory used",
+    ),
+    "process_cpu_usage": MetricTemplate(
+        key="process_cpu_usage",
+        promql_template='process_cpu_usage{{job="mycinebook-services", service="{service}"}}',
+        unit="ratio",
+        description="JVM process CPU usage (0.0-1.0)",
+    ),
+    "jvm_threads_live": MetricTemplate(
+        key="jvm_threads_live",
+        promql_template='jvm_threads_live_threads{{job="mycinebook-services", service="{service}"}}',
+        unit="threads",
+        description="Live JVM threads",
+    ),
+    "hikaricp_connections_active": MetricTemplate(
+        key="hikaricp_connections_active",
+        promql_template='hikaricp_connections_active{{job="mycinebook-services", service="{service}"}}',
+        unit="connections",
+        description="Active HikariCP DB connections",
+    ),
+    "hikaricp_connections_max": MetricTemplate(
+        key="hikaricp_connections_max",
+        promql_template='hikaricp_connections_max{{job="mycinebook-services", service="{service}"}}',
+        unit="connections",
+        description="Maximum HikariCP DB pool size",
+    ),
+}
+
+
+class PrometheusAdapter:
+    """Read-only Prometheus adapter restricted to allowlisted metric templates."""
+
+    def __init__(
+        self,
+        base_url: str,
+        *,
+        timeout_sec: float = 5.0,
+        max_retries: int = 1,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        self._client = HttpTelemetryClient(
+            base_url, timeout_sec=timeout_sec, max_retries=max_retries, transport=transport
+        )
+
+    def health_check(self) -> bool:
+        return self._client.check_get_ok("/-/ready")
+
+    def _validate_request(self, service: str, metric_key: str) -> MetricTemplate:
+        if service not in ALLOWED_PROMETHEUS_SERVICES:
+            raise AdapterQueryError(f"Service '{service}' is not an allowed Prometheus target.")
+        template = METRIC_TEMPLATES.get(metric_key)
+        if template is None:
+            raise AdapterQueryError(f"Metric template '{metric_key}' is not allowlisted.")
+        return template
+
+    def query_instant(self, service: str, metric_key: str) -> NormalizedSignal:
+        template = self._validate_request(service, metric_key)
+        promql = template.promql_template.format(service=service)
+        payload = self._client.get_json("/api/v1/query", params={"query": promql})
+        if payload.get("status") != "success":
+            raise AdapterQueryError(f"Prometheus query failed: {payload.get('errorType', 'unknown')}")
+
+        results = payload.get("data", {}).get("result", [])
+        if not results:
+            return normalize_metric_sample(
+                service_name=service,
+                metric_name=metric_key,
+                unit=template.unit,
+                raw_value=None,
+                observed_at=datetime.now(timezone.utc),
+                external_ref=f"prometheus://query?template={metric_key}&service={service}",
+                source_available=True,
+            )
+
+        sample = results[0].get("value", [])
+        ts = sample[0] if len(sample) >= 2 else None
+        raw_val = sample[1] if len(sample) >= 2 else None
+        return normalize_metric_sample(
+            service_name=service,
+            metric_name=metric_key,
+            unit=template.unit,
+            raw_value=raw_val,
+            observed_at=ts,
+            external_ref=f"prometheus://query?template={metric_key}&service={service}",
+            source_available=True,
+        )
+
+    def query_range(
+        self,
+        service: str,
+        metric_key: str,
+        *,
+        start_utc: datetime,
+        end_utc: datetime,
+        step_sec: int = 15,
+    ) -> list[NormalizedSignal]:
+        template = self._validate_request(service, metric_key)
+        if end_utc <= start_utc:
+            raise AdapterQueryError("end_utc must be after start_utc.")
+        promql = template.promql_template.format(service=service)
+        payload = self._client.get_json(
+            "/api/v1/query_range",
+            params={
+                "query": promql,
+                "start": start_utc.timestamp(),
+                "end": end_utc.timestamp(),
+                "step": f"{max(5, min(step_sec, 300))}s",
+            },
+        )
+        if payload.get("status") != "success":
+            raise AdapterQueryError(f"Prometheus range query failed: {payload.get('errorType', 'unknown')}")
+
+        results = payload.get("data", {}).get("result", [])
+        if not results:
+            return [
+                normalize_metric_sample(
+                    service_name=service,
+                    metric_name=metric_key,
+                    unit=template.unit,
+                    raw_value=None,
+                    observed_at=end_utc,
+                    external_ref=f"prometheus://query_range?template={metric_key}&service={service}",
+                )
+            ]
+
+        signals: list[NormalizedSignal] = []
+        for ts, raw_val in results[0].get("values", []):
+            signals.append(
+                normalize_metric_sample(
+                    service_name=service,
+                    metric_name=metric_key,
+                    unit=template.unit,
+                    raw_value=raw_val,
+                    observed_at=ts,
+                    external_ref=f"prometheus://query_range?template={metric_key}&service={service}",
+                )
+            )
+        return signals
+
+    def get_targets_health(self) -> dict[str, str]:
+        """Return map of {service_name: 'UP'|'DOWN'|'UNKNOWN'} from Prometheus active targets."""
+        payload = self._client.get_json("/api/v1/targets")
+        active = payload.get("data", {}).get("activeTargets", [])
+        statuses: dict[str, str] = {}
+        for target in active:
+            svc = target.get("labels", {}).get("service")
+            if svc in ALLOWED_PROMETHEUS_SERVICES:
+                health = str(target.get("health", "unknown")).lower()
+                statuses[svc] = "UP" if health == "up" else ("DOWN" if health == "down" else "UNKNOWN")
+        return statuses

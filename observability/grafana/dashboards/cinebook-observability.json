@@ -1,0 +1,123 @@
+{
+  "id": null,
+  "uid": "cinebook-app-obs",
+  "title": "CineBook — Application Observability",
+  "tags": ["aura-ops", "cinebook"],
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-30m", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "service",
+        "label": "Service",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "aura-prometheus" },
+        "query": "label_values(up{job=\"mycinebook-services\"}, service)",
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": { "selected": true, "text": "All", "value": "$__all" },
+        "refresh": 2
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Service Availability (UP/DOWN)",
+      "datasource": { "type": "prometheus", "uid": "aura-prometheus" },
+      "gridPos": { "h": 5, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        { "expr": "up{job=\"mycinebook-services\", service=~\"$service\"}", "legendFormat": "{{service}}", "refId": "A" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+          ]
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Live JVM Threads",
+      "datasource": { "type": "prometheus", "uid": "aura-prometheus" },
+      "gridPos": { "h": 5, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        { "expr": "jvm_threads_live_threads{job=\"mycinebook-services\", service=~\"$service\"}", "legendFormat": "{{service}}", "refId": "A" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Process CPU Usage (%)",
+      "datasource": { "type": "prometheus", "uid": "aura-prometheus" },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 5 },
+      "targets": [
+        { "expr": "process_cpu_usage{job=\"mycinebook-services\", service=~\"$service\"} * 100", "legendFormat": "{{service}}", "refId": "A" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percent", "min": 0 } }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "JVM Heap Memory Used (Bytes)",
+      "datasource": { "type": "prometheus", "uid": "aura-prometheus" },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 5 },
+      "targets": [
+        { "expr": "sum by (service) (jvm_memory_used_bytes{job=\"mycinebook-services\", service=~\"$service\", area=\"heap\"})", "legendFormat": "{{service}}", "refId": "A" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bytes", "min": 0 } }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Request Throughput (req/s)",
+      "datasource": { "type": "prometheus", "uid": "aura-prometheus" },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 12 },
+      "targets": [
+        { "expr": "sum by (service) (rate(http_server_requests_seconds_count{job=\"mycinebook-services\", service=~\"$service\"}[1m]))", "legendFormat": "{{service}}", "refId": "A" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "min": 0 } }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "API Latency p95 (seconds)",
+      "datasource": { "type": "prometheus", "uid": "aura-prometheus" },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 12 },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum by (le, service) (rate(http_server_requests_seconds_bucket{job=\"mycinebook-services\", service=~\"$service\"}[1m])))", "legendFormat": "{{service}} p95", "refId": "A" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0 } }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "HTTP 4xx/5xx Error Rate (req/s)",
+      "datasource": { "type": "prometheus", "uid": "aura-prometheus" },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 19 },
+      "targets": [
+        { "expr": "sum by (service, status) (rate(http_server_requests_seconds_count{job=\"mycinebook-services\", service=~\"$service\", outcome=~\"CLIENT_ERROR|SERVER_ERROR\"}[1m]))", "legendFormat": "{{service}} ({{status}})", "refId": "A" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "min": 0 } }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Database Connection Pool (HikariCP Active / Max)",
+      "datasource": { "type": "prometheus", "uid": "aura-prometheus" },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 19 },
+      "targets": [
+        { "expr": "hikaricp_connections_active{job=\"mycinebook-services\", service=~\"$service\"}", "legendFormat": "{{service}} active", "refId": "A" },
+        { "expr": "hikaricp_connections_max{job=\"mycinebook-services\", service=~\"$service\"}", "legendFormat": "{{service}} max", "refId": "B" }
+      ],
+      "fieldConfig": { "defaults": { "min": 0 } }
+    }
+  ]
+}

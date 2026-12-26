@@ -1,0 +1,48 @@
+# Optional loopback-only host-port hardening overlay (Phase 12C-01 / Phase 12F).
+# Restricts published host ports to 127.0.0.1 while preserving Docker internal DNS,
+# volumes (mycinebook_db_data), and internal-only notification-service:8085.
+#
+# NOT auto-applied to avoid interrupting the running dev stack during Phase 12C.
+# Validate safely with:
+#   docker compose -p mycinebook --env-file MyCineBook/.env ^
+#     -f MyCineBook/docker-compose.yml ^
+#     -f docker-compose.cinebook.override.yml ^
+#     -f docker-compose.loopback.override.yml config
+# Apply when ready (preserves volumes — never use -v):
+#   docker compose -p mycinebook --env-file MyCineBook/.env ^
+#     -f MyCineBook/docker-compose.yml ^
+#     -f docker-compose.cinebook.override.yml ^
+#     -f docker-compose.loopback.override.yml up -d
+
+services:
+  mysql-db:
+    ports: !override
+      - "127.0.0.1:3307:3306"
+
+  api-gateway:
+    ports: !override
+      - "127.0.0.1:8080:8080"
+
+  auth-service:
+    ports: !override
+      - "127.0.0.1:8081:8081"
+
+  catalog-service:
+    ports: !override
+      - "127.0.0.1:8082:8082"
+
+  booking-service:
+    ports: !override
+      - "127.0.0.1:8083:8083"
+
+  payment-service:
+    ports: !override
+      - "127.0.0.1:8084:8084"
+
+  admin-service:
+    ports: !override
+      - "127.0.0.1:8086:8086"
+
+  frontend:
+    ports: !override
+      - "127.0.0.1:80:80"

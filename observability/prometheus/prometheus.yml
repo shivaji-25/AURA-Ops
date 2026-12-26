@@ -1,0 +1,53 @@
+global:
+  scrape_interval: 15s
+  scrape_timeout: 5s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+        labels:
+          service: "prometheus"
+
+  - job_name: "mycinebook-services"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["api-gateway:9091"]
+        labels:
+          service: "api-gateway"
+      - targets: ["auth-service:9091"]
+        labels:
+          service: "auth-service"
+      - targets: ["catalog-service:9091"]
+        labels:
+          service: "catalog-service"
+      - targets: ["booking-service:9091"]
+        labels:
+          service: "booking-service"
+      - targets: ["payment-service:9091"]
+        labels:
+          service: "payment-service"
+      - targets: ["notification-service:9091"]
+        labels:
+          service: "notification-service"
+      - targets: ["admin-service:9091"]
+        labels:
+          service: "admin-service"
+
+  # Optional Phase 12C-07 exporters (enable ONLY when `--profile exporters` is running
+  # so active Prometheus health stays honest without false DOWN targets):
+  # - job_name: "mysql-exporter"
+  #   static_configs:
+  #     - targets: ["aura-mysqld-exporter:9104"]
+  #       labels:
+  #         service: "mysql-db"
+  #
+  # - job_name: "nginx-exporter"
+  #   static_configs:
+  #     - targets: ["aura-nginx-exporter:9113"]
+  #       labels:
+  #         service: "frontend"

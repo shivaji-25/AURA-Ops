@@ -1,0 +1,47 @@
+# Secrets & local environment overrides (NEVER commit real credentials!)
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+observability/.env.exporters
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# Database dumps & local DB files
+*.dump
+*.bak
+*.sql.gz
+*.sqlite
+*.sqlite3
+*.db
+
+# Python / Node / Java / Build artifacts
+.venv/
+backend/.venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+.build/
+**/target/
+*.jar
+*.class
+
+# Local IDE / OS / Agent runtime files
+.vscode/
+.idea/
+.github/modernize/
+.DS_Store
+Thumbs.db
+*.log

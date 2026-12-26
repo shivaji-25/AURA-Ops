@@ -1,0 +1,3 @@
+[submodule "MyCineBook"]
+	path = MyCineBook
+	url = https://github.com/sumith-098/MyCineBook.git

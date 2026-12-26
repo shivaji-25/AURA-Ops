@@ -1,0 +1,230 @@
+# Non-invasive runtime override for MyCineBook (does NOT modify MyCineBook business logic or .env).
+# - Uses Java-21 bytecode JARs in .build/jars/ packaged via host Maven
+# - Injects missing *_PORT env vars and Docker DNS *_SERVICE_URLs
+# - Remaps mysql-db to 3307:3306 (avoiding host mysqld) and keeps notification-service internal-only (no host port 8085)
+# - Exposes ONLY /actuator/health and /actuator/prometheus on internal Docker port 9091 (never published to Windows host)
+# - Attaches OpenTelemetry Java Agent v2.11.0 (traces only -> internal OTel Collector; MDC trace_id/span_id in logs)
+# Usage from AURA-Ops root:
+#   docker compose -p mycinebook --env-file MyCineBook/.env -f MyCineBook/docker-compose.yml -f docker-compose.cinebook.override.yml <cmd>
+
+services:
+  mysql-db:
+    ports: !override
+      - "3307:3306"
+    command:
+      - "--innodb-buffer-pool-size=128M"
+
+  api-gateway:
+    build:
+      context: ../.build
+      dockerfile: Dockerfile.runtime
+      args:
+        JAR_NAME: jars/api-gateway.jar
+        PORT: 8080
+    volumes:
+      - ../.build/otel/opentelemetry-javaagent.jar:/otel/opentelemetry-javaagent.jar:ro
+    environment:
+      - GATEWAY_PORT=${GATEWAY_PORT}
+      - AUTH_SERVICE_URL=http://auth-service:8081
+      - CATALOG_SERVICE_URL=http://catalog-service:8082
+      - BOOKING_SERVICE_URL=http://booking-service:8083
+      - PAYMENT_SERVICE_URL=http://payment-service:8084
+      - ADMIN_SERVICE_URL=http://admin-service:8086
+      - MANAGEMENT_SERVER_PORT=9091
+      - MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,prometheus
+      - MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS=never
+      - SPRING_APPLICATION_JSON={"management":{"metrics":{"distribution":{"percentiles-histogram":{"http.server.requests":true}}}}}
+      - OTEL_SERVICE_NAME=api-gateway
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://aura-otel-collector:4318
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+      - OTEL_TRACES_EXPORTER=otlp
+      - OTEL_METRICS_EXPORTER=none
+      - OTEL_LOGS_EXPORTER=none
+      - OTEL_TRACES_SAMPLER=parentbased_traceidratio
+      - OTEL_TRACES_SAMPLER_ARG=1.0
+      - OTEL_PROPAGATORS=tracecontext,baggage
+      - OTEL_INSTRUMENTATION_LOGBACK_MDC_ENABLED=true
+      - LOGGING_PATTERN_LEVEL=%5p [trace_id=%X{trace_id:-} span_id=%X{span_id:-}]
+      - JAVA_TOOL_OPTIONS=-javaagent:/otel/opentelemetry-javaagent.jar -Xms64m -Xmx320m
+
+  auth-service:
+    build:
+      context: ../.build
+      dockerfile: Dockerfile.runtime
+      args:
+        JAR_NAME: jars/auth-service.jar
+        PORT: 8081
+    volumes:
+      - ../.build/otel/opentelemetry-javaagent.jar:/otel/opentelemetry-javaagent.jar:ro
+    environment:
+      - AUTH_SERVICE_PORT=${AUTH_SERVICE_PORT}
+      - MANAGEMENT_SERVER_PORT=9091
+      - MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,prometheus
+      - MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS=never
+      - MANAGEMENT_HEALTH_MAIL_ENABLED=false
+      - SPRING_APPLICATION_JSON={"management":{"metrics":{"distribution":{"percentiles-histogram":{"http.server.requests":true}}}}}
+      - OTEL_SERVICE_NAME=auth-service
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://aura-otel-collector:4318
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+      - OTEL_TRACES_EXPORTER=otlp
+      - OTEL_METRICS_EXPORTER=none
+      - OTEL_LOGS_EXPORTER=none
+      - OTEL_TRACES_SAMPLER=parentbased_traceidratio
+      - OTEL_TRACES_SAMPLER_ARG=1.0
+      - OTEL_PROPAGATORS=tracecontext,baggage
+      - OTEL_INSTRUMENTATION_LOGBACK_MDC_ENABLED=true
+      - LOGGING_PATTERN_LEVEL=%5p [trace_id=%X{trace_id:-} span_id=%X{span_id:-}]
+      - JAVA_TOOL_OPTIONS=-javaagent:/otel/opentelemetry-javaagent.jar -Xms64m -Xmx320m
+
+  catalog-service:
+    build:
+      context: ../.build
+      dockerfile: Dockerfile.runtime
+      args:
+        JAR_NAME: jars/catalog-service.jar
+        PORT: 8082
+    volumes:
+      - ../.build/otel/opentelemetry-javaagent.jar:/otel/opentelemetry-javaagent.jar:ro
+    environment:
+      - CATALOG_SERVICE_PORT=${CATALOG_SERVICE_PORT}
+      - BOOKING_SERVICE_URL=http://booking-service:8083
+      - MANAGEMENT_SERVER_PORT=9091
+      - MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,prometheus
+      - MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS=never
+      - SPRING_APPLICATION_JSON={"management":{"metrics":{"distribution":{"percentiles-histogram":{"http.server.requests":true}}}}}
+      - OTEL_SERVICE_NAME=catalog-service
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://aura-otel-collector:4318
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+      - OTEL_TRACES_EXPORTER=otlp
+      - OTEL_METRICS_EXPORTER=none
+      - OTEL_LOGS_EXPORTER=none
+      - OTEL_TRACES_SAMPLER=parentbased_traceidratio
+      - OTEL_TRACES_SAMPLER_ARG=1.0
+      - OTEL_PROPAGATORS=tracecontext,baggage
+      - OTEL_INSTRUMENTATION_LOGBACK_MDC_ENABLED=true
+      - LOGGING_PATTERN_LEVEL=%5p [trace_id=%X{trace_id:-} span_id=%X{span_id:-}]
+      - JAVA_TOOL_OPTIONS=-javaagent:/otel/opentelemetry-javaagent.jar -Xms64m -Xmx320m
+
+  booking-service:
+    build:
+      context: ../.build
+      dockerfile: Dockerfile.runtime
+      args:
+        JAR_NAME: jars/booking-service.jar
+        PORT: 8083
+    volumes:
+      - ../.build/otel/opentelemetry-javaagent.jar:/otel/opentelemetry-javaagent.jar:ro
+    environment:
+      - BOOKING_SERVICE_PORT=${BOOKING_SERVICE_PORT}
+      - CATALOG_SERVICE_URL=http://catalog-service:8082
+      - NOTIFICATION_SERVICE_URL=http://notification-service:8085
+      - MANAGEMENT_SERVER_PORT=9091
+      - MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,prometheus
+      - MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS=never
+      - SPRING_APPLICATION_JSON={"management":{"metrics":{"distribution":{"percentiles-histogram":{"http.server.requests":true}}}}}
+      - OTEL_SERVICE_NAME=booking-service
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://aura-otel-collector:4318
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+      - OTEL_TRACES_EXPORTER=otlp
+      - OTEL_METRICS_EXPORTER=none
+      - OTEL_LOGS_EXPORTER=none
+      - OTEL_TRACES_SAMPLER=parentbased_traceidratio
+      - OTEL_TRACES_SAMPLER_ARG=1.0
+      - OTEL_PROPAGATORS=tracecontext,baggage
+      - OTEL_INSTRUMENTATION_LOGBACK_MDC_ENABLED=true
+      - LOGGING_PATTERN_LEVEL=%5p [trace_id=%X{trace_id:-} span_id=%X{span_id:-}]
+      - JAVA_TOOL_OPTIONS=-javaagent:/otel/opentelemetry-javaagent.jar -Xms64m -Xmx320m
+
+  payment-service:
+    build:
+      context: ../.build
+      dockerfile: Dockerfile.runtime
+      args:
+        JAR_NAME: jars/payment-service.jar
+        PORT: 8084
+    volumes:
+      - ../.build/otel/opentelemetry-javaagent.jar:/otel/opentelemetry-javaagent.jar:ro
+    environment:
+      - PAYMENT_SERVICE_PORT=${PAYMENT_SERVICE_PORT}
+      - BOOKING_SERVICE_URL=http://booking-service:8083
+      - MANAGEMENT_SERVER_PORT=9091
+      - MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,prometheus
+      - MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS=never
+      - SPRING_APPLICATION_JSON={"management":{"metrics":{"distribution":{"percentiles-histogram":{"http.server.requests":true}}}}}
+      - OTEL_SERVICE_NAME=payment-service
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://aura-otel-collector:4318
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+      - OTEL_TRACES_EXPORTER=otlp
+      - OTEL_METRICS_EXPORTER=none
+      - OTEL_LOGS_EXPORTER=none
+      - OTEL_TRACES_SAMPLER=parentbased_traceidratio
+      - OTEL_TRACES_SAMPLER_ARG=1.0
+      - OTEL_PROPAGATORS=tracecontext,baggage
+      - OTEL_INSTRUMENTATION_LOGBACK_MDC_ENABLED=true
+      - LOGGING_PATTERN_LEVEL=%5p [trace_id=%X{trace_id:-} span_id=%X{span_id:-}]
+      - JAVA_TOOL_OPTIONS=-javaagent:/otel/opentelemetry-javaagent.jar -Xms64m -Xmx320m
+
+  notification-service:
+    ports: !override []
+    build:
+      context: ../.build
+      dockerfile: Dockerfile.runtime
+      args:
+        JAR_NAME: jars/notification-service.jar
+        PORT: 8085
+    volumes:
+      - ../.build/otel/opentelemetry-javaagent.jar:/otel/opentelemetry-javaagent.jar:ro
+    environment:
+      - MANAGEMENT_SERVER_PORT=9091
+      - MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,prometheus
+      - MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS=never
+      - MANAGEMENT_HEALTH_MAIL_ENABLED=false
+      - SPRING_APPLICATION_JSON={"management":{"metrics":{"distribution":{"percentiles-histogram":{"http.server.requests":true}}}}}
+      - OTEL_SERVICE_NAME=notification-service
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://aura-otel-collector:4318
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+      - OTEL_TRACES_EXPORTER=otlp
+      - OTEL_METRICS_EXPORTER=none
+      - OTEL_LOGS_EXPORTER=none
+      - OTEL_TRACES_SAMPLER=parentbased_traceidratio
+      - OTEL_TRACES_SAMPLER_ARG=1.0
+      - OTEL_PROPAGATORS=tracecontext,baggage
+      - OTEL_INSTRUMENTATION_LOGBACK_MDC_ENABLED=true
+      - LOGGING_PATTERN_LEVEL=%5p [trace_id=%X{trace_id:-} span_id=%X{span_id:-}]
+      - JAVA_TOOL_OPTIONS=-javaagent:/otel/opentelemetry-javaagent.jar -Xms64m -Xmx256m
+
+  admin-service:
+    build:
+      context: ../.build
+      dockerfile: Dockerfile.runtime
+      args:
+        JAR_NAME: jars/admin-service.jar
+        PORT: 8086
+    volumes:
+      - ../.build/otel/opentelemetry-javaagent.jar:/otel/opentelemetry-javaagent.jar:ro
+    environment:
+      - ADMIN_SERVICE_PORT=${ADMIN_SERVICE_PORT}
+      - AUTH_SERVICE_URL=http://auth-service:8081
+      - CATALOG_SERVICE_URL=http://catalog-service:8082
+      - BOOKING_SERVICE_URL=http://booking-service:8083
+      - MANAGEMENT_SERVER_PORT=9091
+      - MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,prometheus
+      - MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS=never
+      - SPRING_APPLICATION_JSON={"management":{"metrics":{"distribution":{"percentiles-histogram":{"http.server.requests":true}}}}}
+      - OTEL_SERVICE_NAME=admin-service
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://aura-otel-collector:4318
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+      - OTEL_TRACES_EXPORTER=otlp
+      - OTEL_METRICS_EXPORTER=none
+      - OTEL_LOGS_EXPORTER=none
+      - OTEL_TRACES_SAMPLER=parentbased_traceidratio
+      - OTEL_TRACES_SAMPLER_ARG=1.0
+      - OTEL_PROPAGATORS=tracecontext,baggage
+      - OTEL_INSTRUMENTATION_LOGBACK_MDC_ENABLED=true
+      - LOGGING_PATTERN_LEVEL=%5p [trace_id=%X{trace_id:-} span_id=%X{span_id:-}]
+      - JAVA_TOOL_OPTIONS=-javaagent:/otel/opentelemetry-javaagent.jar -Xms64m -Xmx320m
+
+  frontend:
+    build:
+      args:
+        VITE_API_BASE_URL: http://localhost:8080

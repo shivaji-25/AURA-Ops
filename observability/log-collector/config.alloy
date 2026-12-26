@@ -1,0 +1,80 @@
+// Grafana Alloy configuration for CineBook Docker log collection with PII/secret redaction.
+
+discovery.docker "cinebook_containers" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "10s"
+
+  filter {
+    name   = "name"
+    values = ["cinebook-.*"]
+  }
+}
+
+discovery.relabel "cinebook_logs" {
+  targets = discovery.docker.cinebook_containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "cinebook" {
+  host             = "unix:///var/run/docker.sock"
+  targets          = discovery.relabel.cinebook_logs.output
+  forward_to       = [loki.process.redact_and_parse.receiver]
+  relabel_rules    = discovery.relabel.cinebook_logs.rules
+  refresh_interval = "10s"
+}
+
+loki.process "redact_and_parse" {
+  // Scrub sensitive tokens, passwords, OTPs, API keys, and emails BEFORE sending to Loki
+  stage.replace {
+    expression = "(?i)(Bearer\\s+)[A-Za-z0-9\\-._~+/]+=*"
+    replace    = "${1}[REDACTED_JWT]"
+  }
+  stage.replace {
+    expression = "(?i)(X-Internal-Api-Key[\"':=\\s]+)[^\\s\"',}]+"
+    replace    = "${1}[REDACTED_API_KEY]"
+  }
+  stage.replace {
+    expression = "(?i)(\"?(?:password|confirmPassword|currentPassword|newPassword|keySecret|devOtp|otp|resetToken|refreshToken|accessToken)\"?\\s*[:=]\\s*\"?)[^\"\\s,}]+"
+    replace    = "${1}[REDACTED]"
+  }
+  stage.replace {
+    expression = "([A-Za-z0-9._%+-]+)@([A-Za-z0-9.-]+\\.[A-Za-z]{2,})"
+    replace    = "[REDACTED_EMAIL]@${2}"
+  }
+
+  // Extract severity level and correlated trace_id / span_id from Spring Boot logs when present
+  stage.regex {
+    expression = "^\\S+\\s+(?P<level>TRACE|DEBUG|INFO|WARN|ERROR)\\b(?:[^\\[]*\\[trace_id=(?P<trace_id>[0-9a-f]{32})\\s+span_id=(?P<span_id>[0-9a-f]{16})\\])?"
+  }
+
+  stage.labels {
+    values = {
+      level = "",
+    }
+  }
+
+  stage.structured_metadata {
+    values = {
+      trace_id = "",
+      span_id  = "",
+    }
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
