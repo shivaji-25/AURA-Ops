@@ -1,7 +1,7 @@
 # AURA-Ops — Requirements Traceability Matrix (`REQUIREMENTS_TRACEABILITY_MATRIX.md`)
 
-> **Date:** 2026-12-25 (updated post-Phase 12C) | **Total Inspected:** `61` requirements  
-> **Status Counts:** `VERIFIED_COMPLETE=40` | `PARTIALLY_IMPLEMENTED=11` | `NOT_IMPLEMENTED=5` | `SIMULATION_ONLY=2` | `FIXTURE_ONLY=2` | `BLOCKED=1`
+> **Date:** 2026-12-26 (updated post-Phase 12F verification) | **Total Inspected:** `61` requirements  
+> **Status Counts:** `VERIFIED_COMPLETE=43` (`70.49%`) | `PARTIALLY_IMPLEMENTED=10` | `NOT_IMPLEMENTED=3` | `SIMULATION_ONLY=2` | `FIXTURE_ONLY=2` | `BLOCKED=1`
 
 | ID | Phase | Requirement | Status | Evidence (File / Runtime) | Remaining Gap | Priority |
 | :--- | :-: | :--- | :---: | :--- | :--- | :-: |
@@ -22,7 +22,7 @@
 | P3-05 | 3 | `frontend` Nginx dedicated metrics | `PARTIALLY_IMPLEMENTED` | Logs only in Loki; no exporter | Add optional Nginx exporter | Medium |
 | P3-06 | 3 | `mysql-db` dedicated metrics exporter | `PARTIALLY_IMPLEMENTED` | Logs only in Loki; no exporter | Add optional `mysqld_exporter` | Medium |
 | P4-01 | 4 | Modular FastAPI backend & lifespan | `VERIFIED_COMPLETE` | `backend/app/main.py` (`66` ops) | None | Low |
-| P4-02 | 4 | Isolated `aura_ops` schema & `aura_ops_app` | `VERIFIED_COMPLETE` | `16` tables, `0` `cinebook_*` grants | None | Low |
+| P4-02 | 4 | Isolated `aura_ops` schema & `aura_ops_app` | `VERIFIED_COMPLETE` | `18` tables (Alembic `0001–0007`), `0` `cinebook_*` grants | None | Low |
 | P4-03 | 4 | Telemetry adapters (`Prom`, `Loki`, `Tempo`) | `VERIFIED_COMPLETE` | `backend/app/adapters/` | None | Low |
 | P4-04 | 4 | Data normalization (missing != zero) | `VERIFIED_COMPLETE` | `backend/app/normalization/` | None | Low |
 | P4-05 | 4 | Service registry (`9` components) | `VERIFIED_COMPLETE` | `aura_ops.services` (`9` rows) | None | Low |
@@ -48,21 +48,21 @@
 | P8-01 | 8 | Declarative invariant engine (`INV-01..11`) | `VERIFIED_COMPLETE` | `backend/app/invariants/`, `0005` | None | Low |
 | P8-02 | 8 | Live `INV-06` gateway internal block | `VERIFIED_COMPLETE` | `3/3` `PASSED` (`HTTP 404`) | None | Low |
 | P8-03 | 8 | Live `INV-08` & `INV-09` partial API checks | `PARTIALLY_IMPLEMENTED` | `6/6` `INSUFFICIENT_EVIDENCE` | Missing `endDateTime` / review rows | Medium |
-| P8-04 | 8 | Live `INV-01..05, 07, 10, 11` DB evidence | `BLOCKED` | `24/24` `INSUFFICIENT_EVIDENCE` | Needs approved RO DB views | **Critical** |
+| P8-04 | 8 | Live `INV-01..05, 07, 10, 11` DB evidence | `BLOCKED` | `ro_evidence_views_proposal.sql` schema-validated (`TOTAL_MISSING_REFS=0`; `aura_ops_ro`/`views=0`) | Needs approved RO DB views (`INV-05` also lacks `cancelled_at`) | **Critical** |
 | P8-05 | 8 | Wire `rca_integration` & `diagnostics_integration` | `VERIFIED_COMPLETE` | `incident_analyzer.py`, `evidence_evaluator.py`, `ranking_engine.py`, `diagnostics_service.py`, `test_phase12c_*` | None (`LIKELIHOOD_UNAVAILABLE` honestly preserved) | Low |
 | P8-06 | 8 | Periodic `InvariantScheduler` | `VERIFIED_COMPLETE` | `invariant_scheduler.py`, `main.py`, `GET /api/v1/invariants/scheduler/status` | None (opt-in disabled by default) | Low |
 | P9-01 | 9 | `SIMULATION_ONLY` action registry (`9` actions) | `VERIFIED_COMPLETE` | `action_registry.py` | None | Low |
 | P9-02 | 9 | Risk, blast-radius & 16-gate policy | `VERIFIED_COMPLETE` | `risk_assessment.py`, `blast_radius.py`, `safety_policy.py` | Expose `POST /evaluate-policy` route | Low |
 | P9-03 | 9 | Bound approvals, TTL, SoD & audit | `VERIFIED_COMPLETE` | `recovery_approvals=3`, `verifications=2` | None | Low |
 | P9-04 | 9 | Actual infrastructure recovery & real MTTR | `SIMULATION_ONLY` | `is_real_execution=False` enforced | Deferred (requires separate approval) | Medium |
-| P10-01 | 10 | 12-view React dashboard & Vite build | `VERIFIED_COMPLETE` | `frontend/src/`, `vite build` `2872` modules | None | Low |
+| P10-01 | 10 | 12-view React dashboard & Vite build | `VERIFIED_COMPLETE` | `frontend/src/`, `vite build` `2,874` modules (`18.85s`) | None | Low |
 | P10-02 | 10 | Dashboard API route parity & graph UX | `PARTIALLY_IMPLEMENTED` | Fixed `/health`, `/audit/verify-chain`, `.intact`, `LoginPage`, `UsersPage` | React Flow graph & global filters | Medium |
-| P10-03 | 10 | Frontend tests, lint & TypeScript | `PARTIALLY_IMPLEMENTED` | Vitest `3/3` + RTL + `vite build` green | Add ESLint & Playwright E2E | Medium |
-| P11-01 | 11 | Typed `experiments/` runner (`F01–F12`) | `PARTIALLY_IMPLEMENTED` | `RUN-A6592069` hardcoded `rank=1` | Invoke real `RcaEngine` without leakage | **High** |
-| P11-02 | 11 | `F01` isolated normal workload control | `PARTIALLY_IMPLEMENTED` | Ran on shared dev stack (`localhost:8080`) | Reclassify as dev measurement | Medium |
+| P10-03 | 10 | Frontend tests, lint & TypeScript | `PARTIALLY_IMPLEMENTED` | Vitest `4/4` (`31.42s`) + RTL + `vite build` green | Add ESLint & Playwright E2E | Medium |
+| P11-01 | 11 | Typed `experiments/` runner (`F01–F12`) | `VERIFIED_COMPLETE` | Zero-leakage modular runner, `extra="forbid"`, real `RcaEngine` (`v1.0`/`v1.1`), label-flip test & `84/84` pytest (`P12D-D6A7A639`) | None (replay/dev verified) | Low |
+| P11-02 | 11 | `F01` isolated normal workload control | `PARTIALLY_IMPLEMENTED` | `8` warm-up + `24` steady GETs (`0` false alerts, `INV-06=PASSED`, `LIVE_DEVELOPMENT`) | Re-run on isolated `aura-exp` clone | Medium |
 | P11-03 | 11 | Live isolated faults (`F02–F12`) | `FIXTURE_ONLY` | Synthetic/simulated (`0.09–0.43 GB` free RAM) | Dedicated low-RAM/cloud testbed | **Critical** |
-| P12-01 | 12 | `N=30` paired benchmark + stats + SVGs | `FIXTURE_ONLY` | Reproduced (`exact_match=True`), **circular priors** | Add non-circular generator + Holm-Bonferroni | **Critical** |
-| P12-02 | 12 | Full `B1–B5` baselines & `A2–A7` ablations | `NOT_IMPLEMENTED` | Missing `research/baselines/` & `ablations/` | Implement & execute all 8 comparisons | **Critical** |
-| P12-03 | 12 | Phase 12 formal docs suite (`10` missing docs) | `PARTIALLY_IMPLEMENTED` | Only `PHASE_12_VERIFICATION_REPORT.md` | Generate full research doc suite in 12E/13 | Medium |
-| OPS-01 | Ops | Git repo init & CI/CD GitHub Actions | `NOT_IMPLEMENTED` | `.git: False`, no workflows in `.github/` | `git init` + pytest/build workflow | Medium |
-| OPS-02 | Ops | Backup/restore drill & Docker `127.0.0.1` bind | `SIMULATION_ONLY` | Ports bound to `0.0.0.0` (MySQL/services) | Bind host ports to `127.0.0.1` + test dump/restore | **High** |
+| P12-01 | 12 | `N=30` paired benchmark + stats + SVGs | `FIXTURE_ONLY` | Non-circular `calib=60`/`test=40` + Holm-Bonferroni + `15` SVGs (`phase12e_full_evaluation.json`) | Live isolated fault corpus pending | **High** |
+| P12-02 | 12 | Full `B1–B5` baselines & `A2–A7` ablations | `VERIFIED_COMPLETE` | `research/baselines/`, `research/ablations/`, CSVs, SVGs, `89/89` pytest | None (replay/fixture scope) | Low |
+| P12-03 | 12 | Phase 12 formal docs suite | `VERIFIED_COMPLETE` | `RESEARCH_*`, `BASELINE_COMPARISON`, `ABLATION_STUDY`, `STATISTICAL_ANALYSIS`, `PHASE_12E_VERIFICATION_REPORT` | None | Low |
+| OPS-01 | Ops | Git repo init & CI/CD GitHub Actions | `PARTIALLY_IMPLEMENTED` | `origin/main` `bc5a4e9` + `4` CI workflows locally validated (`YAML_RC=0`, `HYGIENE_RC=0`) | Hosted GitHub runs pending push approval | Medium |
+| OPS-02 | Ops | Backup/restore drill & Docker `127.0.0.1` bind | `SIMULATION_ONLY` | `docker-compose.loopback.override.yml` (`RC=0`), `BACKUP_AND_RESTORE.md` & live 18-table snapshot | Approval for loopback bind, password rotation & disposable restore drill | **High** |

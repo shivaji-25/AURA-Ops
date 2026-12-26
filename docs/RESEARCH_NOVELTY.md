@@ -134,4 +134,13 @@ During initial development and experiments, **only read-only diagnostic probes a
 1. How much diagnostic cost reduction does `Utility(q)` achieve vs. fixed-sequence and always-on telemetry while preserving Top-1/Top-3 RCA accuracy?
 2. Which `MyCineBook` silent failures are detected *exclusively* by behavioral invariants vs. standard metrics/logs/traces?
 3. How sensitive is Bayesian probe selection to initial expert-seeded vs. calibrated likelihood matrices $P(O_q \mid C)$?
-4. Does progressive post-recovery verification prevent false-positive incident closures under transient recovery or baseline defects?
+---
+
+## 6. Phase 12E Empirical Evidence Update (`2026-12-26`)
+
+> **Honest Status:** Zero peer-reviewed novelty claims are made. See [RESEARCH_QUESTIONS.md](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/docs/RESEARCH_QUESTIONS.md), [STATISTICAL_ANALYSIS.md](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/docs/STATISTICAL_ANALYSIS.md), [BASELINE_COMPARISON.md](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/docs/BASELINE_COMPARISON.md), and [ABLATION_STUDY.md](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/docs/ABLATION_STUDY.md).
+
+- **Active Observability (`RQ1` = `INCONCLUSIVE`, `RQ2` = `PARTIALLY_SUPPORTED`):** Under non-circular mismatched-world evaluation (`calib=60`, `test=40`), `IG_OVER_COST` cut shifted cost to **`22.9%`** of `ALWAYS_ON` (`2.1172` vs `9.2432`), and empirical calibration reduced `ALWAYS_ON` high-confidence wrong diagnoses **`17 → 7`** (`IG_OVER_COST`: **`6 → 0`**), but **zero** MRR comparisons reached Holm-Bonferroni significance (`α=0.05`).
+- **Behavioral Invariants (`RQ3` = `PARTIALLY_SUPPORTED`):** Removing invariants (`A2`) caused the largest MRR drop on `F02–F12` (`0.6792 → 0.4974`, `-0.1818`). Live DB coverage stays `1/11` (`9.09%`) pending `12C-06`.
+- **Progressive Verification (`RQ4` = `PARTIALLY_SUPPORTED`):** Eliminated simulated false closures (`0.50 → 0.00` across 6 `SimulationScenario` states; `SIMULATION_ONLY`).
+- **Resource Efficiency (`RQ5` = `PARTIALLY_SUPPORTED`):** All `15/15` containers run in **`3,613.1 MiB`** inside the `7.602 GiB` Docker cap (`0.65 GB` host free RAM).

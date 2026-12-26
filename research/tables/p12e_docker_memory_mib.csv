@@ -1,0 +1,16 @@
+container,mem_mib
+mysql,486.1
+catalog-service,431.7
+booking-service,412.2
+admin-service,404.3
+payment-service,398.1
+auth-service,349.9
+api-gateway,330.8
+notification-service,271.9
+tempo,225.4
+loki,72.6
+grafana,65.7
+alloy,64.0
+prometheus,50.7
+otel-collector,38.0
+frontend,11.7

@@ -78,6 +78,9 @@ class InvariantSummaryResponse(BaseModel):
     live_executable: int
     partial_live_api: int
     requires_ro_db_approval: int
+    ro_evidence_enabled: bool = False
+    live_conclusive_count: int = 0
+    conclusive_coverage_pct: float = 0.0
     total_evaluations: int
     passed: int
     failed: int

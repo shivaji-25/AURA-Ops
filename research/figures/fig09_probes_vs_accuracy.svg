@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="400" viewBox="0 0 760 400" style="background:#ffffff;font-family:Inter,Segoe UI,Arial,sans-serif">
+<text x="72" y="28" fill="#0f172a" font-size="15" font-weight="700">Figure 09: Mean Probes Executed vs Post-Diagnosis MRR</text>
+<text x="72" y="46" fill="#475569" font-size="10.5">NON-CIRCULAR TEST (N=40) | EMPIRICAL_CALIB | 6 total operational probes</text>
+<line x1="72" y1="338.0" x2="720" y2="338.0" stroke="#e2e8f0"/>
+<line x1="72.0" y1="68" x2="72.0" y2="338" stroke="#f1f5f9"/>
+<text x="64" y="342.0" fill="#475569" font-size="10" text-anchor="end">0.00</text>
+<text x="72.0" y="354" fill="#475569" font-size="10" text-anchor="middle">0.00</text>
+<line x1="72" y1="270.5" x2="720" y2="270.5" stroke="#e2e8f0"/>
+<line x1="234.0" y1="68" x2="234.0" y2="338" stroke="#f1f5f9"/>
+<text x="64" y="274.5" fill="#475569" font-size="10" text-anchor="end">0.14</text>
+<text x="234.0" y="354" fill="#475569" font-size="10" text-anchor="middle">1.77</text>
+<line x1="72" y1="203.0" x2="720" y2="203.0" stroke="#e2e8f0"/>
+<line x1="396.0" y1="68" x2="396.0" y2="338" stroke="#f1f5f9"/>
+<text x="64" y="207.0" fill="#475569" font-size="10" text-anchor="end">0.28</text>
+<text x="396.0" y="354" fill="#475569" font-size="10" text-anchor="middle">3.54</text>
+<line x1="72" y1="135.5" x2="720" y2="135.5" stroke="#e2e8f0"/>
+<line x1="558.0" y1="68" x2="558.0" y2="338" stroke="#f1f5f9"/>
+<text x="64" y="139.5" fill="#475569" font-size="10" text-anchor="end">0.43</text>
+<text x="558.0" y="354" fill="#475569" font-size="10" text-anchor="middle">5.31</text>
+<line x1="72" y1="68.0" x2="720" y2="68.0" stroke="#e2e8f0"/>
+<line x1="720.0" y1="68" x2="720.0" y2="338" stroke="#f1f5f9"/>
+<text x="64" y="72.0" fill="#475569" font-size="10" text-anchor="end">0.57</text>
+<text x="720.0" y="354" fill="#475569" font-size="10" text-anchor="middle">7.08</text>
+<line x1="72" y1="338" x2="720" y2="338" stroke="#334155" stroke-width="1.2"/>
+<line x1="72" y1="68" x2="72" y2="338" stroke="#334155" stroke-width="1.2"/>
+<text x="396.0" y="386" fill="#334155" font-size="11" text-anchor="middle">Mean Probes Executed</text>
+<text x="18" y="203.0" fill="#334155" font-size="11" text-anchor="middle" transform="rotate(-90 18 203.0)">Post-Diagnosis MRR</text>
+<circle cx="72.0" cy="160.5" r="6" fill="#0072B2" fill-opacity="0.88" stroke="#0f172a" stroke-width="0.8"/>
+<text x="80.0" y="163.5" fill="#0f172a" font-size="9.5">NONE</text>
+<circle cx="255.1" cy="116.8" r="6" fill="#D55E00" fill-opacity="0.88" stroke="#0f172a" stroke-width="0.8"/>
+<text x="263.1" y="119.8" fill="#0f172a" font-size="9.5">RANDOM</text>
+<circle cx="255.1" cy="185.8" r="6" fill="#009E73" fill-opacity="0.88" stroke="#0f172a" stroke-width="0.8"/>
+<text x="263.1" y="188.8" fill="#0f172a" font-size="9.5">FIXED</text>
+<circle cx="255.1" cy="142.0" r="6" fill="#E69F00" fill-opacity="0.88" stroke="#0f172a" stroke-width="0.8"/>
+<text x="263.1" y="145.0" fill="#0f172a" font-size="9.5">COST_ONLY</text>
+<circle cx="255.1" cy="142.9" r="6" fill="#CC79A7" fill-opacity="0.88" stroke="#0f172a" stroke-width="0.8"/>
+<text x="263.1" y="145.9" fill="#0f172a" font-size="9.5">IG_ONLY</text>
+<circle cx="255.1" cy="138.7" r="6" fill="#56B4E9" fill-opacity="0.88" stroke="#0f172a" stroke-width="0.8"/>
+<text x="263.1" y="141.7" fill="#0f172a" font-size="9.5">IG/COST</text>
+<circle cx="621.2" cy="109.2" r="6" fill="#64748B" fill-opacity="0.88" stroke="#0f172a" stroke-width="0.8"/>
+<text x="629.2" y="112.2" fill="#0f172a" font-size="9.5">ALWAYS_ON</text>
+</svg>

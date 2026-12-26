@@ -87,8 +87,13 @@ export const api = {
 
   // Services
   services: () => request('/api/v1/services'),
+  servicesHealthSummary: () => request('/api/v1/services/health/summary'),
+  serviceDetails: (id, windowMinutes = 15, opts = {}) =>
+    request(`/api/v1/services/${id}/details?window_minutes=${windowMinutes}`, opts),
   serviceGraph: () => request('/api/v1/services/graph'),
   syncServices: () => request('/api/v1/services/sync', { method: 'POST' }),
+  telemetryOverview: (service = 'api-gateway', windowMinutes = 15) =>
+    request(`/api/v1/telemetry/overview?service=${encodeURIComponent(service)}&window_minutes=${windowMinutes}`),
 
   // Incidents & Evidence
   incidents: (limit = 50) => request(`/api/v1/incidents?limit=${limit}`),
@@ -116,6 +121,8 @@ export const api = {
   invariantsSummary: () => request('/api/v1/invariants/summary'),
   invariantEvaluations: (limit = 50) => request(`/api/v1/invariants/evaluations?limit=${limit}`),
   invariantViolations: (limit = 50) => request(`/api/v1/invariants/violations?limit=${limit}`),
+  invariantSchedulerStatus: () => request('/api/v1/invariants/scheduler/status'),
+  evaluateInvariant: (code) => request(`/api/v1/invariants/${encodeURIComponent(code)}/evaluate`, { method: 'POST' }),
   evaluateAllInvariants: () => request('/api/v1/invariants/evaluate-all', { method: 'POST' }),
 
   // Remediation, Approvals & Verification (SIMULATION_ONLY)

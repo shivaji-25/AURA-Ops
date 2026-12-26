@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     prometheus_url: str = "http://127.0.0.1:9090"
     loki_url: str = "http://127.0.0.1:3100"
     tempo_url: str = "http://127.0.0.1:3200"
+    grafana_url: str = "http://127.0.0.1:3000"
     telemetry_timeout_sec: float = Field(default=5.0, ge=0.5, le=30.0)
     telemetry_max_retries: int = Field(default=1, ge=0, le=3)
     telemetry_max_log_limit: int = Field(default=100, ge=1, le=500)
@@ -72,6 +73,15 @@ class Settings(BaseSettings):
     invariant_scheduler_timeout_sec: float = Field(default=30.0, ge=5.0, le=120.0)
     invariant_cooldown_sec: int = Field(default=300, ge=30, le=3600)
     invariant_gateway_url: str = "http://localhost:8080"
+
+    # Phase 12C-06 — Read-Only Behavioral Evidence DB Views (aura_ops_ro)
+    aura_ro_evidence_enabled: bool = False
+    aura_ro_db_host: str = "127.0.0.1"
+    aura_ro_db_port: int = Field(default=3307, ge=1, le=65535)
+    aura_ro_db_username: str = "aura_ops_ro"
+    aura_ro_db_password: str = ""
+    aura_ro_db_name: str = "aura_ops_ro_views"
+    aura_ro_query_timeout_seconds: float = Field(default=5.0, ge=0.5, le=30.0)
 
     model_config = SettingsConfigDict(
         env_file=("backend/.env", ".env"),

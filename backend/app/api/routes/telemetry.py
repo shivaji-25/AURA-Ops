@@ -26,6 +26,16 @@ def telemetry_status(
     return telemetry.get_status()
 
 
+@router.get("/overview", summary="Aggregated telemetry series, service matrix, and recent errors for System Overview")
+def telemetry_overview(
+    service: str = Query(default="api-gateway"),
+    window_minutes: int = Query(default=15, ge=5, le=1440),
+    _: Principal = Depends(require_viewer),
+    telemetry: TelemetryService = Depends(get_telemetry_service),
+) -> dict:
+    return telemetry.get_overview(service=service, window_minutes=window_minutes)
+
+
 @router.get("/metric-templates", summary="List approved allowlisted metric template keys")
 def list_metric_templates(_: Principal = Depends(require_viewer)) -> dict[str, list[dict[str, str]]]:
     return {

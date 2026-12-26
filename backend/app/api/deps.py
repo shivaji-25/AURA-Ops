@@ -161,6 +161,20 @@ def get_invariant_scheduler() -> InvariantScheduler:
     return _invariant_scheduler_singleton
 
 
+def get_ro_evidence_adapter(cfg: Settings = Depends(get_settings)):
+    from ..invariants import ReadOnlyEvidenceDbAdapter
+
+    return ReadOnlyEvidenceDbAdapter(
+        enabled=cfg.aura_ro_evidence_enabled,
+        host=cfg.aura_ro_db_host,
+        port=cfg.aura_ro_db_port,
+        username=cfg.aura_ro_db_username,
+        password=cfg.aura_ro_db_password,
+        database=cfg.aura_ro_db_name,
+        query_timeout_seconds=cfg.aura_ro_query_timeout_seconds,
+    )
+
+
 def get_diagnostics_service(
     db: Session = Depends(get_db),
     prometheus: PrometheusAdapter = Depends(get_prometheus_adapter),
@@ -171,6 +185,7 @@ def get_diagnostics_service(
     collector = BusinessEvidenceCollector(
         gateway_base_url=cfg.invariant_gateway_url,
         prometheus=prometheus,
+        db_evidence=get_ro_evidence_adapter(cfg),
         timeout_sec=cfg.telemetry_timeout_sec,
     )
     return DiagnosticsService(
@@ -190,6 +205,7 @@ def get_invariant_service(
     collector = BusinessEvidenceCollector(
         gateway_base_url=cfg.invariant_gateway_url,
         prometheus=prometheus,
+        db_evidence=get_ro_evidence_adapter(cfg),
         timeout_sec=cfg.telemetry_timeout_sec,
     )
     return InvariantService(

@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="400" viewBox="0 0 780 400" style="background:#ffffff;font-family:Inter,Segoe UI,Arial,sans-serif">
+<text x="72" y="28" fill="#0f172a" font-size="15" font-weight="700">Figure 15: Live Docker Container Memory Footprint (MiB)</text>
+<text x="72" y="46" fill="#475569" font-size="10.5">LIVE MEASUREMENT | 15 running containers on 15.69 GB RAM Windows 11 host (7.602 GiB cap)</text>
+<text x="18" y="184.0" fill="#334155" font-size="11" text-anchor="middle" transform="rotate(-90 18 184.0)">Memory RSS (MiB)</text>
+<line x1="72" y1="302.0" x2="752" y2="302.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="64" y="306.0" fill="#475569" font-size="10" text-anchor="end">0.00</text>
+<line x1="72" y1="243.0" x2="752" y2="243.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="64" y="247.0" fill="#475569" font-size="10" text-anchor="end">143.40</text>
+<line x1="72" y1="184.0" x2="752" y2="184.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="64" y="188.0" fill="#475569" font-size="10" text-anchor="end">286.80</text>
+<line x1="72" y1="125.0" x2="752" y2="125.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="64" y="129.0" fill="#475569" font-size="10" text-anchor="end">430.20</text>
+<line x1="72" y1="66.0" x2="752" y2="66.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="64" y="70.0" fill="#475569" font-size="10" text-anchor="end">573.60</text>
+<line x1="72" y1="302" x2="752" y2="302" stroke="#334155" stroke-width="1.2"/>
+<rect x="80.6" y="102.0" width="28.1" height="200.0" rx="2" fill="#56B4E9"/>
+<text x="94.7" y="96.0" fill="#0f172a" font-size="9.5" font-weight="600" text-anchor="middle">486</text>
+<text x="94.7" y="318.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-24 94.7 318.0)">mysql</text>
+<rect x="125.9" y="124.4" width="28.1" height="177.6" rx="2" fill="#56B4E9"/>
+<text x="140.0" y="118.4" fill="#0f172a" font-size="9.5" font-weight="600" text-anchor="middle">432</text>
+<text x="140.0" y="318.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-24 140.0 318.0)">catalog-service</text>
+<rect x="171.3" y="132.4" width="28.1" height="169.6" rx="2" fill="#56B4E9"/>
+<text x="185.3" y="126.4" fill="#0f172a" font-size="9.5" font-weight="600" text-anchor="middle">412</text>
+<text x="185.3" y="318.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-24 185.3 318.0)">booking-service</text>
+<rect x="216.6" y="135.7" width="28.1" height="166.3" rx="2" fill="#56B4E9"/>
+<text x="230.7" y="129.7" fill="#0f172a" font-size="9.5" font-weight="600" text-anchor="middle">404</text>
+<text x="230.7" y="318.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-24 230.7 318.0)">admin-service</text>
+<rect x="261.9" y="138.2" width="28.1" height="163.8" rx="2" fill="#56B4E9"/>
+<text x="276.0" y="132.2" fill="#0f172a" font-size="9.5" font-weight="600" text-anchor="middle">398</text>
+<text x="276.0" y="318.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-24 276.0 318.0)">payment-service</text>
+<rect x="307.3" y="158.0" width="28.1" height="144.0" rx="2" fill="#56B4E9"/>
+<text x="321.3" y="152.0" fill="#0f172a" font-size="9.5" font-weight="600" text-anchor="middle">350</text>
+<text x="321.3" y="318.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-24 321.3 318.0)">auth-service</text>
+<rect x="352.6" y="165.9" width="28.1" height="136.1" rx="2" fill="#56B4E9"/>
+<text x="366.7" y="159.9" fill="#0f172a" font-size="9.5" font-weight="600" text-anchor="middle">331</text>
+<text x="366.7" y="318.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-24 366.7 318.0)">api-gateway</text>
+<rect x="397.9" y="190.1" width="28.1" height="111.9" rx="2" fill="#56B4E9"/>
+<text x="412.0" y="184.1" fill="#0f172a" font-size="9.5" font-weight="600" text-anchor="middle">272</text>
+<text x="412.0" y="318.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-24 412.0 318.0)">notification-service</text>
+<rect x="443.3" y="209.3" width="28.1" height="92.7" rx="2" fill="#56B4E9"/>
+<text x="457.3" y="203.3" fill="#0f172a" font-size="9.5" font-weight="600" text-anchor="middle">225</text>
+<text x="457.3" y="318.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-24 457.3 318.0)">tempo</text>
+<rect x="488.6" y="272.1" width="28.1" height="29.9" rx="2" fill="#56B4E9"/>
+<text x="502.7" y="266.1" fill="#0f172a" font-size="9.5" font-weight="600" text-anchor="middle">73</text>
+<text x="502.7" y="318.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-24 502.7 318.0)">loki</text>
+<rect x="533.9" y="275.0" width="28.1" height="27.0" rx="2" fill="#56B4E9"/>
+<text x="548.0" y="269.0" fill="#0f172a" font-size="9.5" font-weight="600" text-anchor="middle">66</text>
+<text x="548.0" y="318.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-24 548.0 318.0)">grafana</text>
+<rect x="579.3" y="275.7" width="28.1" height="26.3" rx="2" fill="#56B4E9"/>
+<text x="593.3" y="269.7" fill="#0f172a" font-size="9.5" font-weight="600" text-anchor="middle">64</text>
+<text x="593.3" y="318.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-24 593.3 318.0)">alloy</text>
+<rect x="624.6" y="281.1" width="28.1" height="20.9" rx="2" fill="#56B4E9"/>
+<text x="638.7" y="275.1" fill="#0f172a" font-size="9.5" font-weight="600" text-anchor="middle">51</text>
+<text x="638.7" y="318.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-24 638.7 318.0)">prometheus</text>
+<rect x="669.9" y="286.4" width="28.1" height="15.6" rx="2" fill="#56B4E9"/>
+<text x="684.0" y="280.4" fill="#0f172a" font-size="9.5" font-weight="600" text-anchor="middle">38</text>
+<text x="684.0" y="318.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-24 684.0 318.0)">otel-collector</text>
+<rect x="715.3" y="297.2" width="28.1" height="4.8" rx="2" fill="#56B4E9"/>
+<text x="729.3" y="291.2" fill="#0f172a" font-size="9.5" font-weight="600" text-anchor="middle">12</text>
+<text x="729.3" y="318.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-24 729.3 318.0)">frontend</text>
+</svg>

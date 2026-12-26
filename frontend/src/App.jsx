@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity, AlertTriangle, CheckSquare, Cpu, FileSearch, GitBranch,
   History, LayoutDashboard, LogOut, RefreshCw, ShieldCheck, Users, Wrench, Zap,
@@ -7,7 +7,8 @@ import { api, setUnauthorizedHandler } from './services/api';
 import { Badge } from './components/Badge';
 import { LoginPage } from './pages/LoginPage';
 import { UsersPage } from './pages/UsersPage';
-import { AnomaliesPage, IncidentsPage, OverviewPage, ServiceHealthPage } from './pages/MonitoringPages';
+import { AnomaliesPage, IncidentsPage, OverviewPage } from './pages/MonitoringPages';
+import { ServiceHealthPage } from './pages/ServiceHealthPage';
 import { DiagnosticsPage, EvidencePage, InvariantsPage, RcaPage } from './pages/DiagnosisPages';
 import { ApprovalsPage, AuditPage, RecommendationsPage, VerificationPage } from './pages/RemediationPages';
 
@@ -42,9 +43,20 @@ export default function App() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [selectedIncidentId, setSelectedIncidentId] = useState(10);
+  const [overviewService, setOverviewService] = useState('api-gateway');
+  const [overviewWindow, setOverviewWindow] = useState(15);
+  const [svcWindow, setSvcWindow] = useState(15);
+  const [selectedServiceDetail, setSelectedServiceDetail] = useState(null);
+  const [serviceDetailLoading, setServiceDetailLoading] = useState(false);
+  const detailAbortRef = useRef(null);
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const [busyActionKey, setBusyActionKey] = useState(null);
+  const refreshInFlightRef = useRef(false);
+  const actionInFlightRef = useRef(new Set());
   const [data, setData] = useState({
-    services: [], graph: null, incidents: [], anomalies: [], models: [],
-    invariants: [], invariantsSummary: null, invariantEvaluations: [],
+    services: [], servicesHealthSummary: null, graph: null, incidents: [], incidentsTotal: 0, anomalies: [], anomaliesTotal: 0, models: [],
+    invariants: [], invariantsSummary: null, invariantEvaluations: [], telemetryOverview: null, healthStatus: null,
     probes: [], diagHistory: [], diagDetail: null, rcaLatest: null, evidence: [],
     remediationActions: [], recommendations: [], approvals: [], remediationHistory: null,
     auditEvents: [], chainStatus: null, users: [],
@@ -69,75 +81,151 @@ export default function App() {
     return () => { active = false; };
   }, []);
 
-  const loadAll = useCallback(async () => {
-    if (!user) return;
+  const loadAll = useCallback(async (targetPage = page) => {
+    if (!user || refreshInFlightRef.current) return;
+    refreshInFlightRef.current = true;
     setError('');
     try {
-      const [
-        svcs, graph, incs, anoms, models, invs, invSum, invEvals,
-        probes, remActs, recs, aprs, aud, userList,
-      ] = await Promise.all([
-        api.services().catch(() => ({ items: [] })),
-        api.serviceGraph().catch(() => null),
-        api.incidents(50).catch(() => ({ items: [] })),
-        api.anomalies(50).catch(() => ({ items: [] })),
-        api.detectionModels().catch(() => ({ models: [] })),
-        api.invariants().catch(() => []),
-        api.invariantsSummary().catch(() => null),
-        api.invariantEvaluations(50).catch(() => []),
-        api.probes().catch(() => ({ probes: [] })),
-        api.remediationActions().catch(() => []),
-        api.recommendations(50).catch(() => []),
-        api.approvals(50).catch(() => []),
-        api.auditEvents(50).catch(() => ({ items: [] })),
-        user.role === 'ADMIN' ? api.users().catch(() => []) : Promise.resolve([]),
-      ]);
+      const patch = {};
+      if (targetPage === 'overview') {
+        const [svcs, incs, anoms, invSum, invEvals, aprs, telOv, hlth] = await Promise.all([
+          api.services().catch(() => ({ items: [] })),
+          api.incidents(10).catch(() => ({ items: [], total: 0 })),
+          api.anomalies(10).catch(() => ({ items: [], total: 0 })),
+          api.invariantsSummary().catch(() => null),
+          api.invariantEvaluations(20).catch(() => []),
+          api.approvals(20).catch(() => []),
+          api.telemetryOverview(overviewService, overviewWindow).catch(() => null),
+          api.healthReady().catch(() => null),
+        ]);
+        patch.services = Array.isArray(svcs) ? svcs : (svcs?.items || []);
+        patch.incidents = Array.isArray(incs) ? incs : (incs?.items || []);
+        patch.incidentsTotal = typeof incs?.total === 'number' ? incs.total : patch.incidents.length;
+        patch.anomalies = Array.isArray(anoms) ? anoms : (anoms?.items || []);
+        patch.anomaliesTotal = typeof anoms?.total === 'number' ? anoms.total : patch.anomalies.length;
+        patch.invariantsSummary = invSum;
+        patch.invariantEvaluations = Array.isArray(invEvals) ? invEvals : [];
+        patch.approvals = Array.isArray(aprs) ? aprs : [];
+        patch.telemetryOverview = telOv;
+        patch.healthStatus = hlth;
+      } else if (targetPage === 'services') {
+        const [svcs, sum, graph] = await Promise.all([
+          api.services().catch(() => ({ items: [] })),
+          api.servicesHealthSummary().catch(() => null),
+          api.serviceGraph().catch(() => null),
+        ]);
+        patch.services = Array.isArray(svcs) ? svcs : (svcs?.items || []);
+        patch.servicesHealthSummary = sum;
+        patch.graph = graph;
+      } else if (targetPage === 'invariants') {
+        const [invs, invSum, invEvals] = await Promise.all([
+          api.invariants().catch(() => []),
+          api.invariantsSummary().catch(() => null),
+          api.invariantEvaluations(50).catch(() => []),
+        ]);
+        patch.invariants = Array.isArray(invs) ? invs : [];
+        patch.invariantsSummary = invSum;
+        patch.invariantEvaluations = Array.isArray(invEvals) ? invEvals : [];
+      } else if (targetPage === 'users' && user.role === 'ADMIN') {
+        const userList = await api.users().catch(() => []);
+        patch.users = Array.isArray(userList) ? userList : [];
+      } else if (targetPage === 'audit') {
+        const aud = await api.auditEvents(50).catch(() => ({ items: [] }));
+        patch.auditEvents = Array.isArray(aud) ? aud : (aud?.items || []);
+      } else {
+        const [
+          svcs, graph, incs, anoms, models, invs, invSum, invEvals,
+          probes, remActs, recs, aprs, aud, userList,
+        ] = await Promise.all([
+          api.services().catch(() => ({ items: [] })),
+          api.serviceGraph().catch(() => null),
+          api.incidents(50).catch(() => ({ items: [] })),
+          api.anomalies(50).catch(() => ({ items: [] })),
+          api.detectionModels().catch(() => ({ models: [] })),
+          api.invariants().catch(() => []),
+          api.invariantsSummary().catch(() => null),
+          api.invariantEvaluations(50).catch(() => []),
+          api.probes().catch(() => ({ probes: [] })),
+          api.remediationActions().catch(() => []),
+          api.recommendations(50).catch(() => []),
+          api.approvals(50).catch(() => []),
+          api.auditEvents(50).catch(() => ({ items: [] })),
+          user.role === 'ADMIN' ? api.users().catch(() => []) : Promise.resolve([]),
+        ]);
 
-      const incList = Array.isArray(incs) ? incs : (incs?.items || []);
-      const targetId = selectedIncidentId || incList[0]?.incident_id || 10;
+        const incList = Array.isArray(incs) ? incs : (incs?.items || []);
+        const targetId = selectedIncidentId || incList[0]?.incident_id || 10;
 
-      const [rcaLatest, evidence, diagHistory, remediationHistory] = await Promise.all([
-        api.rcaLatest(targetId).catch(() => null),
-        api.incidentEvidence(targetId).catch(() => ({ items: [] })),
-        api.diagnosticHistory(targetId).catch(() => []),
-        api.remediationHistory(targetId).catch(() => null),
-      ]);
+        const [rcaLatest, evidence, diagHistory, remediationHistory] = await Promise.all([
+          api.rcaLatest(targetId).catch(() => null),
+          api.incidentEvidence(targetId).catch(() => ({ items: [] })),
+          api.diagnosticHistory(targetId).catch(() => []),
+          api.remediationHistory(targetId).catch(() => null),
+        ]);
 
-      let diagDetail = null;
-      if (Array.isArray(diagHistory) && diagHistory[0]?.session_id) {
-        diagDetail = await api.diagnosticSession(diagHistory[0].session_id).catch(() => null);
+        let diagDetail = null;
+        if (Array.isArray(diagHistory) && diagHistory[0]?.session_id) {
+          diagDetail = await api.diagnosticSession(diagHistory[0].session_id).catch(() => null);
+        }
+
+        Object.assign(patch, {
+          services: Array.isArray(svcs) ? svcs : (svcs?.items || []),
+          graph,
+          incidents: incList,
+          incidentsTotal: typeof incs?.total === 'number' ? incs.total : incList.length,
+          anomalies: Array.isArray(anoms) ? anoms : (anoms?.items || []),
+          anomaliesTotal: typeof anoms?.total === 'number' ? anoms.total : (Array.isArray(anoms) ? anoms.length : 0),
+          models: Array.isArray(models) ? models : (models?.models || []),
+          invariants: Array.isArray(invs) ? invs : [],
+          invariantsSummary: invSum,
+          invariantEvaluations: Array.isArray(invEvals) ? invEvals : [],
+          probes: probes?.probes || (Array.isArray(probes) ? probes : []),
+          diagHistory: Array.isArray(diagHistory) ? diagHistory : [],
+          diagDetail,
+          rcaLatest,
+          evidence: Array.isArray(evidence) ? evidence : (evidence?.items || []),
+          remediationActions: Array.isArray(remActs) ? remActs : [],
+          recommendations: Array.isArray(recs) ? recs : [],
+          approvals: Array.isArray(aprs) ? aprs : [],
+          remediationHistory,
+          auditEvents: Array.isArray(aud) ? aud : (aud?.items || []),
+          chainStatus: null,
+          users: Array.isArray(userList) ? userList : [],
+        });
       }
-
-      setData({
-        services: Array.isArray(svcs) ? svcs : (svcs?.items || []),
-        graph,
-        incidents: incList,
-        anomalies: Array.isArray(anoms) ? anoms : (anoms?.items || []),
-        models: Array.isArray(models) ? models : (models?.models || []),
-        invariants: Array.isArray(invs) ? invs : [],
-        invariantsSummary: invSum,
-        invariantEvaluations: Array.isArray(invEvals) ? invEvals : [],
-        probes: probes?.probes || (Array.isArray(probes) ? probes : []),
-        diagHistory: Array.isArray(diagHistory) ? diagHistory : [],
-        diagDetail,
-        rcaLatest,
-        evidence: Array.isArray(evidence) ? evidence : (evidence?.items || []),
-        remediationActions: Array.isArray(remActs) ? remActs : [],
-        recommendations: Array.isArray(recs) ? recs : [],
-        approvals: Array.isArray(aprs) ? aprs : [],
-        remediationHistory,
-        auditEvents: Array.isArray(aud) ? aud : (aud?.items || []),
-        chainStatus: null,
-        users: Array.isArray(userList) ? userList : [],
-      });
+      setData((prev) => ({ ...prev, ...patch }));
+      setLastUpdated(new Date().toISOString());
     } catch (e) {
       setError(e.message || 'Failed to reach AURA-Ops backend.');
+    } finally {
+      refreshInFlightRef.current = false;
     }
-  }, [user, selectedIncidentId]);
+  }, [user, selectedIncidentId, page, overviewService, overviewWindow]);
 
   useEffect(() => {
-    if (user) loadAll();
-  }, [user, loadAll]);
+    if (!user) return undefined;
+    loadAll(page);
+    if (!autoRefresh) return undefined;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') loadAll(page);
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [user, page, autoRefresh, loadAll]);
+
+  const loadServiceDetail = async (serviceId, win = svcWindow) => {
+    if (detailAbortRef.current) detailAbortRef.current.abort();
+    const ctrl = new AbortController();
+    detailAbortRef.current = ctrl;
+    setServiceDetailLoading(true);
+    try {
+      const res = await api.serviceDetails(serviceId, win, { signal: ctrl.signal });
+      setSelectedServiceDetail(res);
+    } catch (e) {
+      if (e.name !== 'AbortError') setError(e.message || 'Failed to load service details.');
+    } finally {
+      if (detailAbortRef.current === ctrl) setServiceDetailLoading(false);
+    }
+  };
 
   const handleLogin = async (identifier, password) => {
     const profile = await api.login(identifier, password);
@@ -155,15 +243,21 @@ export default function App() {
     setError('');
   };
 
-  const act = async (fn, msg) => {
+  const act = async (fn, msg, actionKey = 'default') => {
+    if (actionInFlightRef.current.has(actionKey)) return;
+    actionInFlightRef.current.add(actionKey);
+    setBusyActionKey(actionKey);
     setError('');
     setNotice('');
     try {
       await fn();
       setNotice(msg);
-      await loadAll();
+      await loadAll(page);
     } catch (e) {
       setError(e.message || 'Action failed.');
+    } finally {
+      actionInFlightRef.current.delete(actionKey);
+      setBusyActionKey(null);
     }
   };
 
@@ -224,8 +318,43 @@ export default function App() {
           {error && <div className="banner-err">{error}</div>}
           {notice && <div className="banner-info">{notice}</div>}
 
-          {page === 'overview' && <OverviewPage data={data} onRefresh={loadAll} onNavigate={setPage} />}
-          {page === 'services' && <ServiceHealthPage services={data.services} graph={data.graph} />}
+          {page === 'overview' && (
+            <OverviewPage
+              data={data}
+              user={user}
+              overviewService={overviewService}
+              overviewWindow={overviewWindow}
+              autoRefresh={autoRefresh}
+              lastUpdated={lastUpdated}
+              onServiceChange={setOverviewService}
+              onWindowChange={setOverviewWindow}
+              onToggleAutoRefresh={() => setAutoRefresh((v) => !v)}
+              onRefresh={() => loadAll('overview')}
+              onNavigate={setPage}
+              onLogout={handleLogout}
+            />
+          )}
+          {page === 'services' && (
+            <ServiceHealthPage
+              services={data.services}
+              healthSummary={data.servicesHealthSummary}
+              graph={data.graph}
+              selectedDetail={selectedServiceDetail}
+              detailLoading={serviceDetailLoading}
+              windowMinutes={svcWindow}
+              autoRefresh={autoRefresh}
+              lastUpdated={lastUpdated}
+              onWindowChange={(w) => {
+                setSvcWindow(w);
+                if (selectedServiceDetail?.service?.service_id) loadServiceDetail(selectedServiceDetail.service.service_id, w);
+              }}
+              onToggleAutoRefresh={() => setAutoRefresh((v) => !v)}
+              onRefresh={() => loadAll('services')}
+              onSelectService={(id) => loadServiceDetail(id, svcWindow)}
+              onCloseDetail={() => setSelectedServiceDetail(null)}
+              onNavigate={setPage}
+            />
+          )}
           {page === 'incidents' && (
             <IncidentsPage
               incidents={data.incidents}
@@ -255,7 +384,14 @@ export default function App() {
               invariants={data.invariants}
               evaluations={data.invariantEvaluations}
               summary={data.invariantsSummary}
-              onEvaluateAll={() => act(() => api.evaluateAllInvariants(), 'Evaluated all 11 invariants (read-only).')}
+              userRole={user?.role || 'VIEWER'}
+              busyActionKey={busyActionKey}
+              onEvaluateAll={() => act(() => api.evaluateAllInvariants(), 'Evaluated all 11 invariants (read-only).', 'inv:all')}
+              onEvaluateOne={(code) => act(() => api.evaluateInvariant(code), `Evaluated ${code} (read-only).`, `inv:${code}`)}
+              onNavigate={(targetPage, incId) => {
+                if (incId) setSelectedIncidentId(incId);
+                setPage(targetPage);
+              }}
             />
           )}
           {page === 'recommendations' && (

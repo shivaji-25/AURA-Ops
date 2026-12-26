@@ -4,6 +4,61 @@ All notable engineering milestones across Phases 0–12C are recorded here.
 
 ---
 
+## [0.12.6] — 2026-12-26 (Phase 12F — Security Hardening Audit, CI/CD, QA & Release Readiness)
+
+### Added
+- **CI/CD Workflows (`.github/workflows/`):** `backend-ci.yml`, `frontend-ci.yml`, `research-ci.yml`, `security-ci.yml` (`contents: read`, zero auto-deploy, `YAML_RC=0`).
+- **Security & Lint:** `scripts/security_hygiene_check.py` (`SECURITY_HYGIENE_OK`, `292` files, `0` secret matches) and `frontend/eslint.config.js`.
+- **Docs:** Created `FINAL_SECURITY_AUDIT.md`, `BACKUP_AND_RESTORE.md`, `CI_CD.md`, `FRONTEND_TESTING.md`, `BROWSER_E2E_REPORT.md`, `PERFORMANCE_REPORT.md`, `FINAL_REGRESSION_REPORT.md`, `RELEASE_READINESS.md`, `KNOWN_LIMITATIONS.md`, `PHASE_12F_VERIFICATION_REPORT.md`; updated `ADR-008` (kept `Proposed`), `MASTER_COMPLETION_TRACKER.md`, `REQUIREMENTS_TRACEABILITY_MATRIX.md`, `PROJECT_CONTEXT.md`, `PROJECT_STATUS.md`, `CHANGELOG.md`.
+
+### Verified
+- Final single-shot Python suite (`task-2532`): **`89 passed, 0 failed, 0 skipped` (`203.86s`, `RC=0`)**; `compileall` `RC=0`; `/health/live` `182.1 ms`; `/health` `1,970.02 ms` (all 4 deps `ok`); `18` `aura_ops` tables (`alembic=0007_phase12b_auth_users`).
+- Frontend (`task-2491`): **`4/4` Vitest (`19.94s`)** + **`vite build` (`2,874` modules, `18.56s`, `RC=0`)**.
+
+---
+
+## [0.12.5] — 2026-12-26 (Phase 12E — Scientific Evaluation, Baselines & Ablations)
+
+### Added
+- **Research Packages (`research/`):** Added `datasets/` (`validator.py`, `non_circular_generator.py`), `baselines/rca_baselines.py` (`B1–B5` + `AURA_OPS_FULL`), `ablations/ablation_runner.py` (`A1–A7`), `statistics/tests.py` (Holm-Bonferroni, exact McNemar, Cohen's `d`, rank-biserial `r`), `visualization/svg_charts.py` (academic Okabe-Ito vector SVGs), `evaluation/{detection_eval,active_obs_eval,behavioral_eval,remediation_eval,phase12e_runner}.py`, and `tests/test_phase12e_research.py` (`5/5` passed).
+- **Artifacts Generated:** `research/results/phase12e_full_evaluation.json`, `8` CSV tables in `research/tables/`, and `15` academic vector SVGs (`fig01`–`fig15`) in `research/figures/`. Historical `RUN-A6592069.*` & `phase12_evaluation.json` preserved untouched.
+- **Docs:** Created `RESEARCH_QUESTIONS.md`, `RESEARCH_METHODOLOGY.md`, `BASELINE_COMPARISON.md`, `ABLATION_STUDY.md`, `STATISTICAL_ANALYSIS.md`, `RESEARCH_LIMITATIONS.md`, `REPRODUCIBILITY.md`, `PHASE_12E_VERIFICATION_REPORT.md`; updated `RESEARCH_NOVELTY.md`, `MASTER_COMPLETION_TRACKER.md`, `REQUIREMENTS_TRACEABILITY_MATRIX.md`, `PROJECT_CONTEXT.md`, `PROJECT_STATUS.md`, `CHANGELOG.md`.
+
+### Verified
+- Single-shot Python suite (`task-2473`): **`89 passed, 0 failed, 0 skipped` (`205.53s`, `RC=0`)**.
+- Frontend (`task-2491`): **`4/4` Vitest (`19.94s`)** + **`vite build` (`2,874` modules, `18.56s`, `RC=0`)**.
+- Honest verdict: `RQ1=INCONCLUSIVE` (zero Holm-Bonferroni sig pairs under non-circular mismatched world), `RQ2–RQ5=PARTIALLY_SUPPORTED`.
+
+---
+
+## [0.12.4] — 2026-12-26 (Phase 12D — Genuine RCA Integration & Zero-Leakage Experiments)
+
+### Added
+- **Modular Experiment Suite (`experiments/`):** Added isolated label store (`config/labels.py`), Pydantic v2 `extra="forbid"` schemas (`config/phase12d_schema.py`), label-free `F01–F12` inputs (`scenarios/phase12d_inputs.py`), raw Prom/Loki/Tempo/Invariant fixtures (`fixtures/telemetry_fixtures.py`), 6 adapters (`adapters/` using `httpx.MockTransport` over real Phase 4 adapters), 4 evaluators (`evaluation/` incl. tie-aware fractional mid-rank), `runners/workload_runner.py` (`F01` warm-up + steady-state), `runners/restoration_checker.py`, minimal isolated Compose file (`compose/docker-compose.isolated-exp.yml`, `EXP_COMPOSE_RC=0`), and `tests/test_phase12d_experiments.py` (`6/6` passed).
+- **Separate Datasets (`P12D-D6A7A639`):** Exported `P12D-D6A7A639_live.{json,csv}` (`F01`: `8` warm-up + `24` steady GETs, `0` errors, `0` false alerts, `INV-06=PASSED`, `RESTORED_VERIFIED`) and `P12D-D6A7A639_replay.{json,csv}` (`F02–F12`: genuine `ranker-v1.1`/`v1.0` ranks, `F10` `4.5→1.5`, `F11` `5.0→1.0`, `F04`/`F08` active-probe uplift to `1.0`, honest `F07` miss `3.0` and `F12` `UNKNOWN_CAUSE` `26.5`). Preserved `RUN-A6592069.*` untouched.
+- **Docs:** Created `PHASE_12D_VERIFICATION_REPORT.md`, `EXPERIMENT_DATASET.md`, `FAULT_SCENARIOS.md`, `GROUND_TRUTH_VALIDATION.md`, `EXPERIMENT_RESULTS.md`; updated `EXPERIMENT_PLAN.md`, `EXPERIMENT_SAFETY.md`, `MASTER_COMPLETION_TRACKER.md`, `REQUIREMENTS_TRACEABILITY_MATRIX.md`, `PROJECT_CONTEXT.md`, `PROJECT_STATUS.md`, `CHANGELOG.md`.
+
+### Fixed & Verified
+- Removed residual leakage in legacy `experiment_runner.py` (`sc.ground_truth_fault` in `F02–F09` remediation & hardcoded `rca_ground_truth_rank=1` in `F12`).
+- Fixed replay evaluation clock (`now_utc`) in `invariant_adapter.py`, exact float belief preservation in `diagnostics_adapter.py`, and `DetectionResult` / `BusinessObservation` field bindings.
+- Restarted externally stopped `cinebook-auth-service` (`Exited 143` at `06:14:23Z`), restoring `15/15` containers & `8/8` targets `up`.
+- **Single-shot verification:** Python **`84 passed, 0 failed, 0 skipped` (`231.51s`, `task-2373`)**; Frontend **`4/4` Vitest (`11.81s`)** + **`vite build` (`2,874` modules, `9.86s`, `task-2394`)**; browser check confirmed `:9090`, `:8000/docs`, `:3000`, `:5173`.
+
+---
+
+## [0.12.3-prep] — 2026-12-26 (Phase 12C Final Checks & Phase 12D Preparation)
+
+### Validated & Planned
+- **RO Evidence SQL (`12C-06`, NOT executed):** Validated [ro_evidence_views_proposal.sql](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/observability/sql/ro_evidence_views_proposal.sql) against live MySQL `information_schema.COLUMNS` (`TOTAL_MISSING_REFS = 0`, `aura_ops_ro` / `aura_ops_ro_views` both `0`). Fixed 4 real schema bugs: added `v_inv01_orphan_seat_locks`, cast `bit(1)` `is_active` columns, preserved raw `varchar(20)` `movie.duration`, and replaced `CROSS JOIN commission_config` with scalar subquery + `gross_booking_sales`. Rewrote `docs/READ_ONLY_EVIDENCE_ACCESS_PLAN.md` with full 11-invariant mapping table and instant rollback SQL.
+- **Security Hardening Review (`12C-01`, NOT applied):** Documented all 8 `0.0.0.0`/`[::]` → `127.0.0.1` bindings, CSPRNG 16+ char `aura_ops_app` password rotation runbook (zero secrets printed), and rollback procedure inside `docs/PHASE_12C_VERIFICATION_REPORT.md`.
+- **Phase 12D Planning (PLAN ONLY — zero `experiments/` edits):** Created `docs/PHASE_12D_IMPLEMENTATION_PLAN.md` and `docs/EXPERIMENT_SAFETY.md`; identified residual leakage in `experiments/runners/experiment_runner.py` (`F12` line `252` hardcoded `rca_ground_truth_rank=1` and line `141` `sc.ground_truth_fault` passed into `recommend_recovery()`).
+- **Verification:**
+  - Single-shot Python suite (`task-2174`): **`77 passed, 1 failed, 0 skipped` in `293.94s`** — Loki `6h` label test **PASSED** inside combined run; sole failure was transient `HTTP 503` on `GET http://127.0.0.1:3100/ready` (`test_live_health_and_least_privilege_mysql`), while both `aura-loki` and `aura-tempo` later returned `200 ready`.
+  - Frontend (`task-2196`): **`4/4` Vitest (`31.42s`, `RC=0`)** + **`vite build` (`2,874` modules, `18.85s`, `RC=0`)**.
+  - Host resource snapshot (`2026-12-26`): `15.69 GB` RAM (`0.49 GB` free), `15/15` containers `Up` (`3,504.45 MiB` RSS, `7.602 GiB` Docker ceiling), `67.24 GB` disk free; optional exporter profile kept stopped.
+
+---
+
 ## [0.12.3] — 2026-12-25 (Phase 12C — Behavioral Integration & Observability Completion)
 
 ### Added

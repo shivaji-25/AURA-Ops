@@ -8,6 +8,7 @@ import httpx
 from ..adapters import PrometheusAdapter
 from ..core.redaction import redact_text
 from .base import BehavioralInvariantDef, BusinessObservation, EvidenceAvailability
+from .db_evidence_adapter import ReadOnlyEvidenceDbAdapter
 
 
 class BusinessEvidenceCollector:
@@ -16,8 +17,9 @@ class BusinessEvidenceCollector:
     IMPORTANT SECURITY INVARIANT:
     - Zero direct SQL access to MyCineBook schemas (`aura_ops_app` remains isolated).
     - Never creates bookings, payments, refunds, or mutations.
-    - Returns empty/missing observations (yielding INSUFFICIENT_EVIDENCE) for
-      invariants requiring an approved read-only DB view.
+    - Uses ONLY approved read-only views (`aura_ops_ro_views.*` via `aura_ops_ro`)
+      when explicitly enabled; otherwise returns empty observations yielding
+      INSUFFICIENT_EVIDENCE.
     """
 
     def __init__(
@@ -25,10 +27,12 @@ class BusinessEvidenceCollector:
         *,
         gateway_base_url: str = "http://localhost:8080",
         prometheus: PrometheusAdapter | None = None,
+        db_evidence: ReadOnlyEvidenceDbAdapter | None = None,
         timeout_sec: float = 5.0,
     ) -> None:
         self.gateway_base_url = gateway_base_url.rstrip("/")
         self.prometheus = prometheus
+        self.db_evidence = db_evidence
         self.timeout_sec = timeout_sec
 
     def _infra_status(self, service_name: str) -> str:
@@ -48,6 +52,20 @@ class BusinessEvidenceCollector:
         infra = self._infra_status(invariant.primary_service)
 
         if invariant.availability == EvidenceAvailability.REQUIRES_RO_DB_APPROVAL:
+            if self.db_evidence is not None and self.db_evidence.is_enabled:
+                data, ext_ref, _ = self.db_evidence.collect_observation_data(invariant.invariant_code)
+                return BusinessObservation(
+                    invariant_code=invariant.invariant_code,
+                    service_name=invariant.primary_service,
+                    workflow=invariant.workflow,
+                    workflow_ref=invariant.invariant_code.lower(),
+                    observed_at=now,
+                    data=data,
+                    source_type="RO_DB_VIEW",
+                    external_ref=redact_text(ext_ref),
+                    http_status=None,
+                    infrastructure_status=infra,
+                )
             return BusinessObservation(
                 invariant_code=invariant.invariant_code,
                 service_name=invariant.primary_service,
@@ -93,9 +111,17 @@ class BusinessEvidenceCollector:
                 )
 
         if invariant.invariant_code == "INV-08":
+            if self.db_evidence is not None and self.db_evidence.is_enabled:
+                data, ext_ref, _ = self.db_evidence.collect_observation_data("INV-08")
+                if data:
+                    return BusinessObservation("INV-08", "catalog-service", "catalog_showtime", "ro-db-showtimes", now, data, "RO_DB_VIEW", redact_text(ext_ref), None, infra)
             return self._collect_showtime_overlap(now, infra)
 
         if invariant.invariant_code == "INV-09":
+            if self.db_evidence is not None and self.db_evidence.is_enabled:
+                data, ext_ref, _ = self.db_evidence.collect_observation_data("INV-09")
+                if data:
+                    return BusinessObservation("INV-09", "booking-service", "review", "ro-db-reviews", now, data, "RO_DB_VIEW", redact_text(ext_ref), None, infra)
             return self._collect_review_bounds(now, infra)
 
         return BusinessObservation(

@@ -95,9 +95,21 @@ async def lifespan(_: FastAPI):
                 timeout_sec=cfg.telemetry_timeout_sec,
                 max_retries=cfg.telemetry_max_retries,
             )
+            from .invariants import ReadOnlyEvidenceDbAdapter
+
+            ro_adapter = ReadOnlyEvidenceDbAdapter(
+                enabled=cfg.aura_ro_evidence_enabled,
+                host=cfg.aura_ro_db_host,
+                port=cfg.aura_ro_db_port,
+                username=cfg.aura_ro_db_username,
+                password=cfg.aura_ro_db_password,
+                database=cfg.aura_ro_db_name,
+                query_timeout_seconds=cfg.aura_ro_query_timeout_seconds,
+            )
             collector = BusinessEvidenceCollector(
                 gateway_base_url=cfg.invariant_gateway_url,
                 prometheus=prom,
+                db_evidence=ro_adapter,
                 timeout_sec=cfg.telemetry_timeout_sec,
             )
             evals = InvariantService(

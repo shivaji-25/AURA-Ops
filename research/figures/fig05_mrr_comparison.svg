@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="420" viewBox="0 0 800 420" style="background:#ffffff;font-family:Inter,Segoe UI,Arial,sans-serif">
+<text x="72" y="28" fill="#0f172a" font-size="15" font-weight="700">Figure 05: Non-Circular MRR Comparison (Expert vs Empirical Likelihoods)</text>
+<text x="72" y="46" fill="#475569" font-size="10.5">NON-CIRCULAR MISMATCHED WORLD | calib=60, held-out test=40 | budget=2 probes</text>
+<rect x="72" y="58" width="12" height="10" fill="#0072B2" rx="1"/>
+<text x="88" y="67" fill="#334155" font-size="10">EXPERT_PRIOR</text>
+<rect x="184.0" y="58" width="12" height="10" fill="#D55E00" rx="1"/>
+<text x="200.0" y="67" fill="#334155" font-size="10">EMPIRICAL_CALIB</text>
+<text x="18" y="204.0" fill="#334155" font-size="11" text-anchor="middle" transform="rotate(-90 18 204.0)">Mean Reciprocal Rank (MRR)</text>
+<line x1="72" y1="322.0" x2="772" y2="322.0" stroke="#e2e8f0"/>
+<text x="64" y="326.0" fill="#475569" font-size="10" text-anchor="end">0.00</text>
+<line x1="72" y1="263.0" x2="772" y2="263.0" stroke="#e2e8f0"/>
+<text x="64" y="267.0" fill="#475569" font-size="10" text-anchor="end">0.25</text>
+<line x1="72" y1="204.0" x2="772" y2="204.0" stroke="#e2e8f0"/>
+<text x="64" y="208.0" fill="#475569" font-size="10" text-anchor="end">0.50</text>
+<line x1="72" y1="145.0" x2="772" y2="145.0" stroke="#e2e8f0"/>
+<text x="64" y="149.0" fill="#475569" font-size="10" text-anchor="end">0.75</text>
+<line x1="72" y1="86.0" x2="772" y2="86.0" stroke="#e2e8f0"/>
+<text x="64" y="90.0" fill="#475569" font-size="10" text-anchor="end">1.00</text>
+<line x1="72" y1="322" x2="772" y2="322" stroke="#334155" stroke-width="1.2"/>
+<rect x="86.0" y="233.6" width="34.0" height="88.4" fill="#0072B2" rx="1"/>
+<rect x="122.0" y="233.6" width="34.0" height="88.4" fill="#D55E00" rx="1"/>
+<text x="122.0" y="338.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-22 122.0 338.0)">NONE</text>
+<rect x="186.0" y="201.8" width="34.0" height="120.2" fill="#0072B2" rx="1"/>
+<rect x="222.0" y="211.8" width="34.0" height="110.2" fill="#D55E00" rx="1"/>
+<text x="222.0" y="338.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-22 222.0 338.0)">RANDOM</text>
+<rect x="286.0" y="211.7" width="34.0" height="110.3" fill="#0072B2" rx="1"/>
+<rect x="322.0" y="246.2" width="34.0" height="75.8" fill="#D55E00" rx="1"/>
+<text x="322.0" y="338.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-22 322.0 338.0)">FIXED</text>
+<rect x="386.0" y="213.8" width="34.0" height="108.2" fill="#0072B2" rx="1"/>
+<rect x="422.0" y="224.4" width="34.0" height="97.6" fill="#D55E00" rx="1"/>
+<text x="422.0" y="338.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-22 422.0 338.0)">COST_ONLY</text>
+<rect x="486.0" y="206.0" width="34.0" height="116.0" fill="#0072B2" rx="1"/>
+<rect x="522.0" y="224.8" width="34.0" height="97.2" fill="#D55E00" rx="1"/>
+<text x="522.0" y="338.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-22 522.0 338.0)">IG_ONLY</text>
+<rect x="586.0" y="220.6" width="34.0" height="101.4" fill="#0072B2" rx="1"/>
+<rect x="622.0" y="222.7" width="34.0" height="99.3" fill="#D55E00" rx="1"/>
+<text x="622.0" y="338.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-22 622.0 338.0)">IG/COST</text>
+<rect x="686.0" y="173.0" width="34.0" height="149.0" fill="#0072B2" rx="1"/>
+<rect x="722.0" y="208.0" width="34.0" height="114.0" fill="#D55E00" rx="1"/>
+<text x="722.0" y="338.0" fill="#334155" font-size="9.5" text-anchor="end" transform="rotate(-22 722.0 338.0)">ALWAYS_ON</text>
+</svg>

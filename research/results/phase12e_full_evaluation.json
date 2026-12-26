@@ -1,0 +1,3153 @@
+{
+  "generated_at_utc": "2026-12-26T06:43:01.293395+00:00",
+  "python_version": "3.14.3",
+  "random_seed": 2027,
+  "elapsed_ms": 20229.14,
+  "dataset_quality_audits": [
+    {
+      "path": "C:\\Users\\shivaji\\OneDrive\\Desktop\\AURA-Ops\\experiments\\results\\RUN-A6592069.json",
+      "sha256": "be9a7cc7b75040a8d53687bf926de33e4b2d36cb0bb1eb95b66825c19e47a118",
+      "total_records": 12,
+      "valid_for_rca_evaluation": false,
+      "duplicate_experiment_ids": [],
+      "missing_required_fields": [],
+      "invalid_timestamps": [],
+      "invalid_predicted_labels": [],
+      "missing_evidence_refs": [],
+      "leakage_warnings": [
+        "EXP-F02-E9BED8:legacy_hardcoded_rank_1",
+        "EXP-F03-B93293:legacy_hardcoded_rank_1",
+        "EXP-F05-676D11:legacy_hardcoded_rank_1",
+        "EXP-F06-8C20D5:legacy_hardcoded_rank_1",
+        "EXP-F07-20607A:legacy_hardcoded_rank_1",
+        "EXP-F08-9ABD34:legacy_hardcoded_rank_1",
+        "EXP-F09-8F81FD:legacy_hardcoded_rank_1",
+        "EXP-F04-CB6797:legacy_hardcoded_rank_1",
+        "EXP-F10-97DCC5:legacy_hardcoded_rank_1",
+        "EXP-F11-B2CD60:legacy_hardcoded_rank_1",
+        "EXP-F12-FBA7AF:legacy_hardcoded_rank_1"
+      ],
+      "execution_modes": {
+        "LIVE_ISOLATED": 1,
+        "FIXTURE_BASED": 9,
+        "SIMULATED": 2
+      },
+      "issues": [
+        "Historical Phase 11 RUN-A6592069 excluded from RCA accuracy calculations.",
+        "Hardcoded/leakage warnings: ['EXP-F02-E9BED8:legacy_hardcoded_rank_1', 'EXP-F03-B93293:legacy_hardcoded_rank_1', 'EXP-F05-676D11:legacy_hardcoded_rank_1', 'EXP-F06-8C20D5:legacy_hardcoded_rank_1', 'EXP-F07-20607A:legacy_hardcoded_rank_1', 'EXP-F08-9ABD34:legacy_hardcoded_rank_1', 'EXP-F09-8F81FD:legacy_hardcoded_rank_1', 'EXP-F04-CB6797:legacy_hardcoded_rank_1', 'EXP-F10-97DCC5:legacy_hardcoded_rank_1', 'EXP-F11-B2CD60:legacy_hardcoded_rank_1', 'EXP-F12-FBA7AF:legacy_hardcoded_rank_1']"
+      ]
+    },
+    {
+      "path": "C:\\Users\\shivaji\\OneDrive\\Desktop\\AURA-Ops\\experiments\\results\\P12D-D6A7A639_live.json",
+      "sha256": "5787493985f4c7c6f13d35cd0b9690f6ebcfa33ee934652178f90e3ed0e19062",
+      "total_records": 1,
+      "valid_for_rca_evaluation": true,
+      "duplicate_experiment_ids": [],
+      "missing_required_fields": [],
+      "invalid_timestamps": [],
+      "invalid_predicted_labels": [],
+      "missing_evidence_refs": [],
+      "leakage_warnings": [],
+      "execution_modes": {
+        "LIVE_DEVELOPMENT": 1
+      },
+      "issues": []
+    },
+    {
+      "path": "C:\\Users\\shivaji\\OneDrive\\Desktop\\AURA-Ops\\experiments\\results\\P12D-D6A7A639_replay.json",
+      "sha256": "11f409feb0af9f7a0f01dab906699bddbe1b9d98f79638849c593bb89ce06800",
+      "total_records": 11,
+      "valid_for_rca_evaluation": true,
+      "duplicate_experiment_ids": [],
+      "missing_required_fields": [],
+      "invalid_timestamps": [],
+      "invalid_predicted_labels": [],
+      "missing_evidence_refs": [],
+      "leakage_warnings": [],
+      "execution_modes": {
+        "TELEMETRY_REPLAY": 7,
+        "SIMULATED": 2,
+        "FIXTURE_BASED": 2
+      },
+      "issues": []
+    }
+  ],
+  "historical_phase12_holm_bonferroni": {
+    "NO_ADDITIONAL_PROBES": {
+      "raw_p": 4.5e-05,
+      "adjusted_p": 0.00027,
+      "significant": true,
+      "rank": 1
+    },
+    "RANDOM": {
+      "raw_p": 0.026133,
+      "adjusted_p": 0.130665,
+      "significant": false,
+      "rank": 2
+    },
+    "FIXED_ORDER": {
+      "raw_p": 0.085801,
+      "adjusted_p": 0.257403,
+      "significant": false,
+      "rank": 4
+    },
+    "COST_ONLY": {
+      "raw_p": 0.421122,
+      "adjusted_p": 0.570098,
+      "significant": false,
+      "rank": 6
+    },
+    "IG_ONLY": {
+      "raw_p": 0.285049,
+      "adjusted_p": 0.570098,
+      "significant": false,
+      "rank": 5
+    },
+    "ALWAYS_ON": {
+      "raw_p": 0.041559,
+      "adjusted_p": 0.166236,
+      "significant": false,
+      "rank": 3
+    }
+  },
+  "detection_ml_evaluation": {
+    "provenance": "SYNTHETIC_HELD_OUT_EVALUATION_NOT_LIVE_FAULT_CORPUS",
+    "train_normal_samples": 120,
+    "test_total_samples": 60,
+    "test_positive_samples": 30,
+    "test_negative_samples": 30,
+    "idle_to_active_stress_cases": 10,
+    "summary": [
+      {
+        "detector": "STATIC_THRESHOLD",
+        "n": 60,
+        "tp": 0,
+        "fp": 0,
+        "fn": 30,
+        "tn": 30,
+        "accuracy": 0.5,
+        "precision": null,
+        "recall": 0.0,
+        "f1": null,
+        "fpr": 0.0,
+        "fnr": 1.0,
+        "false_alerts_per_hr_proj": 0.0,
+        "mean_inference_ms": 0.0375,
+        "train_time_ms": 0.0,
+        "train_peak_mem_kb": 0.0,
+        "coverage": 1.0
+      },
+      {
+        "detector": "ROLLING_BASELINE_2SIGMA",
+        "n": 60,
+        "tp": 30,
+        "fp": 13,
+        "fn": 0,
+        "tn": 17,
+        "accuracy": 0.7833,
+        "precision": 0.6977,
+        "recall": 1.0,
+        "f1": 0.8219,
+        "fpr": 0.4333,
+        "fnr": 0.0,
+        "false_alerts_per_hr_proj": 104.0,
+        "mean_inference_ms": 0.0264,
+        "train_time_ms": 0.0,
+        "train_peak_mem_kb": 0.0,
+        "coverage": 1.0
+      },
+      {
+        "detector": "ORIGINAL_ZSCORE_NAIVE",
+        "n": 60,
+        "tp": 30,
+        "fp": 11,
+        "fn": 0,
+        "tn": 19,
+        "accuracy": 0.8167,
+        "precision": 0.7317,
+        "recall": 1.0,
+        "f1": 0.8451,
+        "fpr": 0.3667,
+        "fnr": 0.0,
+        "false_alerts_per_hr_proj": 88.0,
+        "mean_inference_ms": 0.0208,
+        "train_time_ms": 0.0,
+        "train_peak_mem_kb": 0.0,
+        "coverage": 1.0
+      },
+      {
+        "detector": "STABILIZED_ZSCORE_V1_1",
+        "n": 60,
+        "tp": 30,
+        "fp": 0,
+        "fn": 0,
+        "tn": 30,
+        "accuracy": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "fpr": 0.0,
+        "fnr": 0.0,
+        "false_alerts_per_hr_proj": 0.0,
+        "mean_inference_ms": 0.2439,
+        "train_time_ms": 0.0,
+        "train_peak_mem_kb": 0.0,
+        "coverage": 1.0
+      },
+      {
+        "detector": "ISOLATION_FOREST",
+        "n": 60,
+        "tp": 20,
+        "fp": 0,
+        "fn": 10,
+        "tn": 30,
+        "accuracy": 0.8333,
+        "precision": 1.0,
+        "recall": 0.6667,
+        "f1": 0.8,
+        "fpr": 0.0,
+        "fnr": 0.3333,
+        "false_alerts_per_hr_proj": 0.0,
+        "mean_inference_ms": 18.1168,
+        "train_time_ms": 1206.06,
+        "train_peak_mem_kb": 433.1,
+        "coverage": 1.0
+      }
+    ]
+  },
+  "rca_baselines_b1_to_b5": {
+    "provenance": "TELEMETRY_REPLAY_FIXTURE_SIMULATED_NOT_LIVE_ISOLATED",
+    "scenarios": [
+      "F02",
+      "F03",
+      "F04",
+      "F05",
+      "F06",
+      "F07",
+      "F08",
+      "F09",
+      "F10",
+      "F11",
+      "F12"
+    ],
+    "summary": [
+      {
+        "baseline": "B1",
+        "n": 11,
+        "rca_initial_top1": 0.4545,
+        "rca_initial_mrr": 0.4993,
+        "final_top1": 0.4545,
+        "final_top3": 0.4545,
+        "final_mrr": 0.4993,
+        "service_loc_acc": 0.6364,
+        "category_acc": 0.4545,
+        "unknown_cause_rate": 0.3636,
+        "incorrect_attr_rate": 0.1818,
+        "mean_evidence_coverage": 0.1364,
+        "mean_probes": 0.0,
+        "mean_cost": 0.0,
+        "mean_delta_h": 0.0,
+        "mean_latency_ms": 853.94
+      },
+      {
+        "baseline": "B2",
+        "n": 11,
+        "rca_initial_top1": 0.4545,
+        "rca_initial_mrr": 0.5275,
+        "final_top1": 0.4545,
+        "final_top3": 0.5455,
+        "final_mrr": 0.5275,
+        "service_loc_acc": 0.6364,
+        "category_acc": 0.5455,
+        "unknown_cause_rate": 0.2727,
+        "incorrect_attr_rate": 0.2727,
+        "mean_evidence_coverage": 0.2273,
+        "mean_probes": 0.0,
+        "mean_cost": 0.0,
+        "mean_delta_h": 0.0,
+        "mean_latency_ms": 169.32
+      },
+      {
+        "baseline": "B3",
+        "n": 11,
+        "rca_initial_top1": 0.4545,
+        "rca_initial_mrr": 0.5701,
+        "final_top1": 0.4545,
+        "final_top3": 0.7273,
+        "final_mrr": 0.5701,
+        "service_loc_acc": 0.6364,
+        "category_acc": 0.5455,
+        "unknown_cause_rate": 0.2727,
+        "incorrect_attr_rate": 0.2727,
+        "mean_evidence_coverage": 0.3636,
+        "mean_probes": 0.0,
+        "mean_cost": 0.0,
+        "mean_delta_h": 0.0,
+        "mean_latency_ms": 18.75
+      },
+      {
+        "baseline": "B4",
+        "n": 11,
+        "rca_initial_top1": 0.5455,
+        "rca_initial_mrr": 0.7216,
+        "final_top1": 0.6364,
+        "final_top3": 0.8182,
+        "final_mrr": 0.7443,
+        "service_loc_acc": 0.8182,
+        "category_acc": 0.7273,
+        "unknown_cause_rate": 0.0909,
+        "incorrect_attr_rate": 0.2727,
+        "mean_evidence_coverage": 0.5455,
+        "mean_probes": 1.91,
+        "mean_cost": 4.0727,
+        "mean_delta_h": 0.4494,
+        "mean_latency_ms": 21.03
+      },
+      {
+        "baseline": "B5",
+        "n": 11,
+        "rca_initial_top1": 0.5455,
+        "rca_initial_mrr": 0.7216,
+        "final_top1": 0.6364,
+        "final_top3": 0.9091,
+        "final_mrr": 0.7519,
+        "service_loc_acc": 0.8182,
+        "category_acc": 0.7273,
+        "unknown_cause_rate": 0.0909,
+        "incorrect_attr_rate": 0.2727,
+        "mean_evidence_coverage": 0.5455,
+        "mean_probes": 5.09,
+        "mean_cost": 7.5909,
+        "mean_delta_h": 1.192,
+        "mean_latency_ms": 23.38
+      },
+      {
+        "baseline": "AURA_OPS_FULL",
+        "n": 11,
+        "rca_initial_top1": 0.5455,
+        "rca_initial_mrr": 0.7216,
+        "final_top1": 0.5455,
+        "final_top3": 0.8182,
+        "final_mrr": 0.6792,
+        "service_loc_acc": 0.8182,
+        "category_acc": 0.7273,
+        "unknown_cause_rate": 0.0909,
+        "incorrect_attr_rate": 0.2727,
+        "mean_evidence_coverage": 0.5455,
+        "mean_probes": 1.91,
+        "mean_cost": 2.1,
+        "mean_delta_h": 0.966,
+        "mean_latency_ms": 21.59
+      }
+    ],
+    "per_baseline": {
+      "B1": [
+        {
+          "scenario_id": "F02",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "CPU_SATURATION",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 855.48
+        },
+        {
+          "scenario_id": "F03",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "MEMORY_PRESSURE",
+          "predicted_service": "booking-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 772.0
+        },
+        {
+          "scenario_id": "F04",
+          "execution_mode": "SIMULATED",
+          "initial_rank": 5.5,
+          "final_rank": 5.5,
+          "predicted_cause": "APP_EXCEPTION",
+          "predicted_service": "booking-service",
+          "service_localization_ok": true,
+          "category_ok": false,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 776.01
+        },
+        {
+          "scenario_id": "F05",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "DOWNSTREAM_LATENCY",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 771.84
+        },
+        {
+          "scenario_id": "F06",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "DB_POOL_EXHAUSTION",
+          "predicted_service": "booking-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 774.93
+        },
+        {
+          "scenario_id": "F07",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 5.5,
+          "final_rank": 5.5,
+          "predicted_cause": "UNKNOWN_CAUSE",
+          "predicted_service": "mysql-db",
+          "service_localization_ok": false,
+          "category_ok": false,
+          "unknown_cause": true,
+          "evidence_coverage": 0.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 816.53
+        },
+        {
+          "scenario_id": "F08",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 11.0,
+          "final_rank": 11.0,
+          "predicted_cause": "DOWNSTREAM_LATENCY",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": true,
+          "category_ok": false,
+          "unknown_cause": false,
+          "evidence_coverage": 0.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 774.15
+        },
+        {
+          "scenario_id": "F09",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "APP_EXCEPTION",
+          "predicted_service": "payment-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 924.88
+        },
+        {
+          "scenario_id": "F10",
+          "execution_mode": "FIXTURE_BASED",
+          "initial_rank": null,
+          "final_rank": null,
+          "predicted_cause": "UNKNOWN_CAUSE",
+          "predicted_service": "api-gateway",
+          "service_localization_ok": false,
+          "category_ok": false,
+          "unknown_cause": true,
+          "evidence_coverage": 0.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 1386.04
+        },
+        {
+          "scenario_id": "F11",
+          "execution_mode": "FIXTURE_BASED",
+          "initial_rank": null,
+          "final_rank": null,
+          "predicted_cause": "UNKNOWN_CAUSE",
+          "predicted_service": "booking-service",
+          "service_localization_ok": false,
+          "category_ok": false,
+          "unknown_cause": true,
+          "evidence_coverage": 0.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 770.47
+        },
+        {
+          "scenario_id": "F12",
+          "execution_mode": "SIMULATED",
+          "initial_rank": 26.5,
+          "final_rank": 26.5,
+          "predicted_cause": "UNKNOWN_CAUSE",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": false,
+          "category_ok": false,
+          "unknown_cause": true,
+          "evidence_coverage": 0.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 771.03
+        }
+      ],
+      "B2": [
+        {
+          "scenario_id": "F02",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "CPU_SATURATION",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 167.29
+        },
+        {
+          "scenario_id": "F03",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "MEMORY_PRESSURE",
+          "predicted_service": "booking-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 167.11
+        },
+        {
+          "scenario_id": "F04",
+          "execution_mode": "SIMULATED",
+          "initial_rank": 2.5,
+          "final_rank": 2.5,
+          "predicted_cause": "APP_EXCEPTION",
+          "predicted_service": "booking-service",
+          "service_localization_ok": true,
+          "category_ok": false,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 174.85
+        },
+        {
+          "scenario_id": "F05",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "DOWNSTREAM_LATENCY",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 165.19
+        },
+        {
+          "scenario_id": "F06",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "DB_POOL_EXHAUSTION",
+          "predicted_service": "booking-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 168.92
+        },
+        {
+          "scenario_id": "F07",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 7.0,
+          "final_rank": 7.0,
+          "predicted_cause": "SLOW_DATABASE",
+          "predicted_service": "booking-service",
+          "service_localization_ok": false,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 168.81
+        },
+        {
+          "scenario_id": "F08",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 4.5,
+          "final_rank": 4.5,
+          "predicted_cause": "DOWNSTREAM_LATENCY",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": true,
+          "category_ok": false,
+          "unknown_cause": false,
+          "evidence_coverage": 0.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 167.49
+        },
+        {
+          "scenario_id": "F09",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "APP_EXCEPTION",
+          "predicted_service": "payment-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 1.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 168.42
+        },
+        {
+          "scenario_id": "F10",
+          "execution_mode": "FIXTURE_BASED",
+          "initial_rank": null,
+          "final_rank": null,
+          "predicted_cause": "UNKNOWN_CAUSE",
+          "predicted_service": "api-gateway",
+          "service_localization_ok": false,
+          "category_ok": false,
+          "unknown_cause": true,
+          "evidence_coverage": 0.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 174.36
+        },
+        {
+          "scenario_id": "F11",
+          "execution_mode": "FIXTURE_BASED",
+          "initial_rank": null,
+          "final_rank": null,
+          "predicted_cause": "UNKNOWN_CAUSE",
+          "predicted_service": "booking-service",
+          "service_localization_ok": false,
+          "category_ok": false,
+          "unknown_cause": true,
+          "evidence_coverage": 0.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 168.59
+        },
+        {
+          "scenario_id": "F12",
+          "execution_mode": "SIMULATED",
+          "initial_rank": 26.5,
+          "final_rank": 26.5,
+          "predicted_cause": "UNKNOWN_CAUSE",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": false,
+          "category_ok": false,
+          "unknown_cause": true,
+          "evidence_coverage": 0.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 171.52
+        }
+      ],
+      "B3": [
+        {
+          "scenario_id": "F02",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "CPU_SATURATION",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 17.05
+        },
+        {
+          "scenario_id": "F03",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "MEMORY_PRESSURE",
+          "predicted_service": "booking-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 15.91
+        },
+        {
+          "scenario_id": "F04",
+          "execution_mode": "SIMULATED",
+          "initial_rank": 2.5,
+          "final_rank": 2.5,
+          "predicted_cause": "APP_EXCEPTION",
+          "predicted_service": "booking-service",
+          "service_localization_ok": true,
+          "category_ok": false,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 20.16
+        },
+        {
+          "scenario_id": "F05",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "DOWNSTREAM_LATENCY",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 21.55
+        },
+        {
+          "scenario_id": "F06",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "DB_POOL_EXHAUSTION",
+          "predicted_service": "booking-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 17.91
+        },
+        {
+          "scenario_id": "F07",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 3.0,
+          "final_rank": 3.0,
+          "predicted_cause": "SLOW_DATABASE",
+          "predicted_service": "booking-service",
+          "service_localization_ok": false,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 1.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 17.22
+        },
+        {
+          "scenario_id": "F08",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 2.0,
+          "final_rank": 2.0,
+          "predicted_cause": "DOWNSTREAM_LATENCY",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": true,
+          "category_ok": false,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 17.64
+        },
+        {
+          "scenario_id": "F09",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "APP_EXCEPTION",
+          "predicted_service": "payment-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 1.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 19.07
+        },
+        {
+          "scenario_id": "F10",
+          "execution_mode": "FIXTURE_BASED",
+          "initial_rank": null,
+          "final_rank": null,
+          "predicted_cause": "UNKNOWN_CAUSE",
+          "predicted_service": "api-gateway",
+          "service_localization_ok": false,
+          "category_ok": false,
+          "unknown_cause": true,
+          "evidence_coverage": 0.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 25.29
+        },
+        {
+          "scenario_id": "F11",
+          "execution_mode": "FIXTURE_BASED",
+          "initial_rank": null,
+          "final_rank": null,
+          "predicted_cause": "UNKNOWN_CAUSE",
+          "predicted_service": "booking-service",
+          "service_localization_ok": false,
+          "category_ok": false,
+          "unknown_cause": true,
+          "evidence_coverage": 0.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 16.05
+        },
+        {
+          "scenario_id": "F12",
+          "execution_mode": "SIMULATED",
+          "initial_rank": 26.5,
+          "final_rank": 26.5,
+          "predicted_cause": "UNKNOWN_CAUSE",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": false,
+          "category_ok": false,
+          "unknown_cause": true,
+          "evidence_coverage": 0.0,
+          "probe_count": 0,
+          "estimated_cost": 0.0,
+          "measured_probe_latency_ms": 0.0,
+          "entropy_reduction_bits": 0.0,
+          "latency_ms": 18.37
+        }
+      ],
+      "B4": [
+        {
+          "scenario_id": "F02",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "CPU_SATURATION",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.0,
+          "probe_count": 2,
+          "estimated_cost": 4.3,
+          "measured_probe_latency_ms": 0.57,
+          "entropy_reduction_bits": 0.828868,
+          "latency_ms": 17.89
+        },
+        {
+          "scenario_id": "F03",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "MEMORY_PRESSURE",
+          "predicted_service": "booking-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.0,
+          "probe_count": 2,
+          "estimated_cost": 4.3,
+          "measured_probe_latency_ms": 0.52,
+          "entropy_reduction_bits": 0.27962,
+          "latency_ms": 16.76
+        },
+        {
+          "scenario_id": "F04",
+          "execution_mode": "SIMULATED",
+          "initial_rank": 2.5,
+          "final_rank": 4.0,
+          "predicted_cause": "APP_EXCEPTION",
+          "predicted_service": "booking-service",
+          "service_localization_ok": true,
+          "category_ok": false,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 2,
+          "estimated_cost": 4.3,
+          "measured_probe_latency_ms": 0.63,
+          "entropy_reduction_bits": 0.394376,
+          "latency_ms": 24.77
+        },
+        {
+          "scenario_id": "F05",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "DOWNSTREAM_LATENCY",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 2,
+          "estimated_cost": 4.3,
+          "measured_probe_latency_ms": 0.62,
+          "entropy_reduction_bits": 0.731363,
+          "latency_ms": 19.29
+        },
+        {
+          "scenario_id": "F06",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 2.0,
+          "predicted_cause": "DB_POOL_EXHAUSTION",
+          "predicted_service": "booking-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 2,
+          "estimated_cost": 4.3,
+          "measured_probe_latency_ms": 1.09,
+          "entropy_reduction_bits": 0.683509,
+          "latency_ms": 24.97
+        },
+        {
+          "scenario_id": "F07",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 3.0,
+          "final_rank": 2.5,
+          "predicted_cause": "SLOW_DATABASE",
+          "predicted_service": "booking-service",
+          "service_localization_ok": false,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 1.0,
+          "probe_count": 1,
+          "estimated_cost": 1.8,
+          "measured_probe_latency_ms": 0.48,
+          "entropy_reduction_bits": 0.336434,
+          "latency_ms": 20.94
+        },
+        {
+          "scenario_id": "F08",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 2.0,
+          "final_rank": 1.0,
+          "predicted_cause": "DOWNSTREAM_LATENCY",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": true,
+          "category_ok": false,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 2,
+          "estimated_cost": 4.3,
+          "measured_probe_latency_ms": 0.84,
+          "entropy_reduction_bits": -0.001495,
+          "latency_ms": 18.59
+        },
+        {
+          "scenario_id": "F09",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "APP_EXCEPTION",
+          "predicted_service": "payment-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 1.0,
+          "probe_count": 2,
+          "estimated_cost": 4.3,
+          "measured_probe_latency_ms": 0.68,
+          "entropy_reduction_bits": 1.070867,
+          "latency_ms": 25.8
+        },
+        {
+          "scenario_id": "F10",
+          "execution_mode": "FIXTURE_BASED",
+          "initial_rank": 1.5,
+          "final_rank": 1.0,
+          "predicted_cause": "AUTHORIZATION_POLICY_BYPASS",
+          "predicted_service": "api-gateway",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 1.0,
+          "probe_count": 2,
+          "estimated_cost": 4.3,
+          "measured_probe_latency_ms": 0.51,
+          "entropy_reduction_bits": 0.121079,
+          "latency_ms": 27.56
+        },
+        {
+          "scenario_id": "F11",
+          "execution_mode": "FIXTURE_BASED",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "DATA_CONSISTENCY_VIOLATION",
+          "predicted_service": "booking-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 1.0,
+          "probe_count": 2,
+          "estimated_cost": 4.3,
+          "measured_probe_latency_ms": 0.69,
+          "entropy_reduction_bits": 0.240883,
+          "latency_ms": 17.38
+        },
+        {
+          "scenario_id": "F12",
+          "execution_mode": "SIMULATED",
+          "initial_rank": 26.5,
+          "final_rank": 26.5,
+          "predicted_cause": "UNKNOWN_CAUSE",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": false,
+          "category_ok": false,
+          "unknown_cause": true,
+          "evidence_coverage": 0.0,
+          "probe_count": 2,
+          "estimated_cost": 4.3,
+          "measured_probe_latency_ms": 0.64,
+          "entropy_reduction_bits": 0.257942,
+          "latency_ms": 17.34
+        }
+      ],
+      "B5": [
+        {
+          "scenario_id": "F02",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "CPU_SATURATION",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.0,
+          "probe_count": 6,
+          "estimated_cost": 8.7,
+          "measured_probe_latency_ms": 2.36,
+          "entropy_reduction_bits": 1.70833,
+          "latency_ms": 21.87
+        },
+        {
+          "scenario_id": "F03",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 3.0,
+          "predicted_cause": "MEMORY_PRESSURE",
+          "predicted_service": "booking-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.0,
+          "probe_count": 6,
+          "estimated_cost": 8.7,
+          "measured_probe_latency_ms": 2.41,
+          "entropy_reduction_bits": 0.429071,
+          "latency_ms": 20.01
+        },
+        {
+          "scenario_id": "F04",
+          "execution_mode": "SIMULATED",
+          "initial_rank": 2.5,
+          "final_rank": 2.0,
+          "predicted_cause": "APP_EXCEPTION",
+          "predicted_service": "booking-service",
+          "service_localization_ok": true,
+          "category_ok": false,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 6,
+          "estimated_cost": 8.7,
+          "measured_probe_latency_ms": 2.39,
+          "entropy_reduction_bits": 2.116631,
+          "latency_ms": 25.71
+        },
+        {
+          "scenario_id": "F05",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "DOWNSTREAM_LATENCY",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 6,
+          "estimated_cost": 8.7,
+          "measured_probe_latency_ms": 2.82,
+          "entropy_reduction_bits": 0.951901,
+          "latency_ms": 24.41
+        },
+        {
+          "scenario_id": "F06",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "DB_POOL_EXHAUSTION",
+          "predicted_service": "booking-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 3,
+          "estimated_cost": 5.5,
+          "measured_probe_latency_ms": 2.23,
+          "entropy_reduction_bits": 2.30002,
+          "latency_ms": 26.04
+        },
+        {
+          "scenario_id": "F07",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 3.0,
+          "final_rank": 2.5,
+          "predicted_cause": "SLOW_DATABASE",
+          "predicted_service": "booking-service",
+          "service_localization_ok": false,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 1.0,
+          "probe_count": 1,
+          "estimated_cost": 1.8,
+          "measured_probe_latency_ms": 0.31,
+          "entropy_reduction_bits": 0.336434,
+          "latency_ms": 21.78
+        },
+        {
+          "scenario_id": "F08",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 2.0,
+          "final_rank": 1.0,
+          "predicted_cause": "DOWNSTREAM_LATENCY",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": true,
+          "category_ok": false,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 6,
+          "estimated_cost": 8.7,
+          "measured_probe_latency_ms": 2.33,
+          "entropy_reduction_bits": 0.232809,
+          "latency_ms": 20.31
+        },
+        {
+          "scenario_id": "F09",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "APP_EXCEPTION",
+          "predicted_service": "payment-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 1.0,
+          "probe_count": 4,
+          "estimated_cost": 6.6,
+          "measured_probe_latency_ms": 1.62,
+          "entropy_reduction_bits": 1.890697,
+          "latency_ms": 23.56
+        },
+        {
+          "scenario_id": "F10",
+          "execution_mode": "FIXTURE_BASED",
+          "initial_rank": 1.5,
+          "final_rank": 1.0,
+          "predicted_cause": "AUTHORIZATION_POLICY_BYPASS",
+          "predicted_service": "api-gateway",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 1.0,
+          "probe_count": 6,
+          "estimated_cost": 8.7,
+          "measured_probe_latency_ms": 2.16,
+          "entropy_reduction_bits": 1.14705,
+          "latency_ms": 27.47
+        },
+        {
+          "scenario_id": "F11",
+          "execution_mode": "FIXTURE_BASED",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "DATA_CONSISTENCY_VIOLATION",
+          "predicted_service": "booking-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 1.0,
+          "probe_count": 6,
+          "estimated_cost": 8.7,
+          "measured_probe_latency_ms": 2.66,
+          "entropy_reduction_bits": 1.220942,
+          "latency_ms": 24.4
+        },
+        {
+          "scenario_id": "F12",
+          "execution_mode": "SIMULATED",
+          "initial_rank": 26.5,
+          "final_rank": 26.5,
+          "predicted_cause": "UNKNOWN_CAUSE",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": false,
+          "category_ok": false,
+          "unknown_cause": true,
+          "evidence_coverage": 0.0,
+          "probe_count": 6,
+          "estimated_cost": 8.7,
+          "measured_probe_latency_ms": 3.05,
+          "entropy_reduction_bits": 0.778453,
+          "latency_ms": 21.65
+        }
+      ],
+      "AURA_OPS_FULL": [
+        {
+          "scenario_id": "F02",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "CPU_SATURATION",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.0,
+          "probe_count": 2,
+          "estimated_cost": 2.1,
+          "measured_probe_latency_ms": 0.9,
+          "entropy_reduction_bits": 1.55857,
+          "latency_ms": 19.3
+        },
+        {
+          "scenario_id": "F03",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 5.0,
+          "predicted_cause": "MEMORY_PRESSURE",
+          "predicted_service": "booking-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.0,
+          "probe_count": 2,
+          "estimated_cost": 2.1,
+          "measured_probe_latency_ms": 0.87,
+          "entropy_reduction_bits": 0.339204,
+          "latency_ms": 18.82
+        },
+        {
+          "scenario_id": "F04",
+          "execution_mode": "SIMULATED",
+          "initial_rank": 2.5,
+          "final_rank": 2.0,
+          "predicted_cause": "APP_EXCEPTION",
+          "predicted_service": "booking-service",
+          "service_localization_ok": true,
+          "category_ok": false,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 2,
+          "estimated_cost": 1.9,
+          "measured_probe_latency_ms": 1.14,
+          "entropy_reduction_bits": 1.863106,
+          "latency_ms": 21.1
+        },
+        {
+          "scenario_id": "F05",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "DOWNSTREAM_LATENCY",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 2,
+          "estimated_cost": 3.1,
+          "measured_probe_latency_ms": 1.12,
+          "entropy_reduction_bits": 0.842875,
+          "latency_ms": 25.16
+        },
+        {
+          "scenario_id": "F06",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "DB_POOL_EXHAUSTION",
+          "predicted_service": "booking-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 2,
+          "estimated_cost": 2.0,
+          "measured_probe_latency_ms": 1.14,
+          "entropy_reduction_bits": 1.988712,
+          "latency_ms": 24.13
+        },
+        {
+          "scenario_id": "F07",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 3.0,
+          "final_rank": 2.5,
+          "predicted_cause": "SLOW_DATABASE",
+          "predicted_service": "booking-service",
+          "service_localization_ok": false,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 1.0,
+          "probe_count": 1,
+          "estimated_cost": 1.8,
+          "measured_probe_latency_ms": 0.52,
+          "entropy_reduction_bits": 0.336434,
+          "latency_ms": 25.4
+        },
+        {
+          "scenario_id": "F08",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 2.0,
+          "final_rank": 3.0,
+          "predicted_cause": "DOWNSTREAM_LATENCY",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": true,
+          "category_ok": false,
+          "unknown_cause": false,
+          "evidence_coverage": 0.5,
+          "probe_count": 2,
+          "estimated_cost": 1.9,
+          "measured_probe_latency_ms": 0.83,
+          "entropy_reduction_bits": 0.193925,
+          "latency_ms": 18.01
+        },
+        {
+          "scenario_id": "F09",
+          "execution_mode": "TELEMETRY_REPLAY",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "APP_EXCEPTION",
+          "predicted_service": "payment-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 1.0,
+          "probe_count": 2,
+          "estimated_cost": 1.9,
+          "measured_probe_latency_ms": 1.07,
+          "entropy_reduction_bits": 1.592907,
+          "latency_ms": 21.88
+        },
+        {
+          "scenario_id": "F10",
+          "execution_mode": "FIXTURE_BASED",
+          "initial_rank": 1.5,
+          "final_rank": 1.0,
+          "predicted_cause": "AUTHORIZATION_POLICY_BYPASS",
+          "predicted_service": "api-gateway",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 1.0,
+          "probe_count": 2,
+          "estimated_cost": 2.1,
+          "measured_probe_latency_ms": 0.88,
+          "entropy_reduction_bits": 0.632496,
+          "latency_ms": 25.26
+        },
+        {
+          "scenario_id": "F11",
+          "execution_mode": "FIXTURE_BASED",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "predicted_cause": "DATA_CONSISTENCY_VIOLATION",
+          "predicted_service": "booking-service",
+          "service_localization_ok": true,
+          "category_ok": true,
+          "unknown_cause": false,
+          "evidence_coverage": 1.0,
+          "probe_count": 2,
+          "estimated_cost": 2.1,
+          "measured_probe_latency_ms": 0.86,
+          "entropy_reduction_bits": 0.796776,
+          "latency_ms": 19.41
+        },
+        {
+          "scenario_id": "F12",
+          "execution_mode": "SIMULATED",
+          "initial_rank": 26.5,
+          "final_rank": 26.5,
+          "predicted_cause": "UNKNOWN_CAUSE",
+          "predicted_service": "catalog-service",
+          "service_localization_ok": false,
+          "category_ok": false,
+          "unknown_cause": true,
+          "evidence_coverage": 0.0,
+          "probe_count": 2,
+          "estimated_cost": 2.1,
+          "measured_probe_latency_ms": 1.0,
+          "entropy_reduction_bits": 0.481026,
+          "latency_ms": 18.98
+        }
+      ]
+    }
+  },
+  "ablation_study_a1_to_a7": {
+    "provenance": "ISOLATED_RESEARCH_ABLATION_REPLAY_NOT_PRODUCTION",
+    "summary": [
+      {
+        "ablation": "A1_COMPLETE",
+        "n": 11,
+        "top1": 0.5455,
+        "top3": 0.8182,
+        "mrr": 0.6792,
+        "mean_cost": 2.1,
+        "mean_delta_h": 0.966,
+        "sim_false_closure_rate": 0.0
+      },
+      {
+        "ablation": "A2_NO_INVARIANTS",
+        "n": 11,
+        "top1": 0.3636,
+        "top3": 0.6364,
+        "mrr": 0.4974,
+        "mean_cost": 2.1,
+        "mean_delta_h": 0.9418,
+        "sim_false_closure_rate": 0.0
+      },
+      {
+        "ablation": "A3_NO_ACTIVE_OBS",
+        "n": 11,
+        "top1": 0.5455,
+        "top3": 0.9091,
+        "mrr": 0.7216,
+        "mean_cost": 0.0,
+        "mean_delta_h": 0.0,
+        "sim_false_closure_rate": 0.0
+      },
+      {
+        "ablation": "A4_NO_PROGRESSIVE_VERIFY",
+        "n": 11,
+        "top1": 0.5455,
+        "top3": 0.8182,
+        "mrr": 0.6792,
+        "mean_cost": 2.1,
+        "mean_delta_h": 0.966,
+        "sim_false_closure_rate": 0.5
+      },
+      {
+        "ablation": "A5_NO_DEP_GRAPH",
+        "n": 11,
+        "top1": 0.5455,
+        "top3": 0.7273,
+        "mrr": 0.6652,
+        "mean_cost": 1.6727,
+        "mean_delta_h": 1.0903,
+        "sim_false_closure_rate": 0.0
+      },
+      {
+        "ablation": "A6_NO_TEMPORAL_CORR",
+        "n": 11,
+        "top1": 0.5455,
+        "top3": 0.8182,
+        "mrr": 0.6792,
+        "mean_cost": 2.1,
+        "mean_delta_h": 0.9942,
+        "sim_false_closure_rate": 0.0
+      },
+      {
+        "ablation": "A7_NO_DIAG_COST",
+        "n": 11,
+        "top1": 0.6364,
+        "top3": 0.8182,
+        "mrr": 0.7398,
+        "mean_cost": 2.8727,
+        "mean_delta_h": 0.9335,
+        "sim_false_closure_rate": 0.0
+      }
+    ],
+    "details": {
+      "A1_COMPLETE": [
+        {
+          "scenario_id": "F02",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 2.1,
+          "delta_h": 1.55857
+        },
+        {
+          "scenario_id": "F03",
+          "initial_rank": 1.0,
+          "final_rank": 5.0,
+          "cost": 2.1,
+          "delta_h": 0.339204
+        },
+        {
+          "scenario_id": "F04",
+          "initial_rank": 2.5,
+          "final_rank": 2.0,
+          "cost": 1.9,
+          "delta_h": 1.863106
+        },
+        {
+          "scenario_id": "F05",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 3.1,
+          "delta_h": 0.842875
+        },
+        {
+          "scenario_id": "F06",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 2.0,
+          "delta_h": 1.988712
+        },
+        {
+          "scenario_id": "F07",
+          "initial_rank": 3.0,
+          "final_rank": 2.5,
+          "cost": 1.8,
+          "delta_h": 0.336434
+        },
+        {
+          "scenario_id": "F08",
+          "initial_rank": 2.0,
+          "final_rank": 3.0,
+          "cost": 1.9,
+          "delta_h": 0.193925
+        },
+        {
+          "scenario_id": "F09",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 1.9,
+          "delta_h": 1.592907
+        },
+        {
+          "scenario_id": "F10",
+          "initial_rank": 1.5,
+          "final_rank": 1.0,
+          "cost": 2.1,
+          "delta_h": 0.632496
+        },
+        {
+          "scenario_id": "F11",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 2.1,
+          "delta_h": 0.796776
+        },
+        {
+          "scenario_id": "F12",
+          "initial_rank": 26.5,
+          "final_rank": 26.5,
+          "cost": 2.1,
+          "delta_h": 0.481026
+        }
+      ],
+      "A2_NO_INVARIANTS": [
+        {
+          "scenario_id": "F02",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 2.1,
+          "delta_h": 1.55857
+        },
+        {
+          "scenario_id": "F03",
+          "initial_rank": 1.0,
+          "final_rank": 5.0,
+          "cost": 2.1,
+          "delta_h": 0.339204
+        },
+        {
+          "scenario_id": "F04",
+          "initial_rank": 2.5,
+          "final_rank": 2.0,
+          "cost": 1.9,
+          "delta_h": 1.863106
+        },
+        {
+          "scenario_id": "F05",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 3.1,
+          "delta_h": 0.842875
+        },
+        {
+          "scenario_id": "F06",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 2.0,
+          "delta_h": 1.988712
+        },
+        {
+          "scenario_id": "F07",
+          "initial_rank": 3.0,
+          "final_rank": 2.5,
+          "cost": 1.8,
+          "delta_h": 0.336434
+        },
+        {
+          "scenario_id": "F08",
+          "initial_rank": 2.0,
+          "final_rank": 3.0,
+          "cost": 1.9,
+          "delta_h": 0.193925
+        },
+        {
+          "scenario_id": "F09",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 1.9,
+          "delta_h": 1.592907
+        },
+        {
+          "scenario_id": "F10",
+          "initial_rank": null,
+          "final_rank": null,
+          "cost": 2.1,
+          "delta_h": 0.56942
+        },
+        {
+          "scenario_id": "F11",
+          "initial_rank": null,
+          "final_rank": null,
+          "cost": 2.1,
+          "delta_h": 0.593955
+        },
+        {
+          "scenario_id": "F12",
+          "initial_rank": 26.5,
+          "final_rank": 26.5,
+          "cost": 2.1,
+          "delta_h": 0.481026
+        }
+      ],
+      "A3_NO_ACTIVE_OBS": [
+        {
+          "scenario_id": "F02",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 0.0,
+          "delta_h": 0.0
+        },
+        {
+          "scenario_id": "F03",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 0.0,
+          "delta_h": 0.0
+        },
+        {
+          "scenario_id": "F04",
+          "initial_rank": 2.5,
+          "final_rank": 2.5,
+          "cost": 0.0,
+          "delta_h": 0.0
+        },
+        {
+          "scenario_id": "F05",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 0.0,
+          "delta_h": 0.0
+        },
+        {
+          "scenario_id": "F06",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 0.0,
+          "delta_h": 0.0
+        },
+        {
+          "scenario_id": "F07",
+          "initial_rank": 3.0,
+          "final_rank": 3.0,
+          "cost": 0.0,
+          "delta_h": 0.0
+        },
+        {
+          "scenario_id": "F08",
+          "initial_rank": 2.0,
+          "final_rank": 2.0,
+          "cost": 0.0,
+          "delta_h": 0.0
+        },
+        {
+          "scenario_id": "F09",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 0.0,
+          "delta_h": 0.0
+        },
+        {
+          "scenario_id": "F10",
+          "initial_rank": 1.5,
+          "final_rank": 1.5,
+          "cost": 0.0,
+          "delta_h": 0.0
+        },
+        {
+          "scenario_id": "F11",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 0.0,
+          "delta_h": 0.0
+        },
+        {
+          "scenario_id": "F12",
+          "initial_rank": 26.5,
+          "final_rank": 26.5,
+          "cost": 0.0,
+          "delta_h": 0.0
+        }
+      ],
+      "A4_NO_PROGRESSIVE_VERIFY": [
+        {
+          "scenario_id": "F02",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 2.1,
+          "delta_h": 1.55857
+        },
+        {
+          "scenario_id": "F03",
+          "initial_rank": 1.0,
+          "final_rank": 5.0,
+          "cost": 2.1,
+          "delta_h": 0.339204
+        },
+        {
+          "scenario_id": "F04",
+          "initial_rank": 2.5,
+          "final_rank": 2.0,
+          "cost": 1.9,
+          "delta_h": 1.863106
+        },
+        {
+          "scenario_id": "F05",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 3.1,
+          "delta_h": 0.842875
+        },
+        {
+          "scenario_id": "F06",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 2.0,
+          "delta_h": 1.988712
+        },
+        {
+          "scenario_id": "F07",
+          "initial_rank": 3.0,
+          "final_rank": 2.5,
+          "cost": 1.8,
+          "delta_h": 0.336434
+        },
+        {
+          "scenario_id": "F08",
+          "initial_rank": 2.0,
+          "final_rank": 3.0,
+          "cost": 1.9,
+          "delta_h": 0.193925
+        },
+        {
+          "scenario_id": "F09",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 1.9,
+          "delta_h": 1.592907
+        },
+        {
+          "scenario_id": "F10",
+          "initial_rank": 1.5,
+          "final_rank": 1.0,
+          "cost": 2.1,
+          "delta_h": 0.632496
+        },
+        {
+          "scenario_id": "F11",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 2.1,
+          "delta_h": 0.796776
+        },
+        {
+          "scenario_id": "F12",
+          "initial_rank": 26.5,
+          "final_rank": 26.5,
+          "cost": 2.1,
+          "delta_h": 0.481026
+        }
+      ],
+      "A5_NO_DEP_GRAPH": [
+        {
+          "scenario_id": "F02",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 2.1,
+          "delta_h": 1.260061
+        },
+        {
+          "scenario_id": "F03",
+          "initial_rank": 1.0,
+          "final_rank": 4.0,
+          "cost": 2.1,
+          "delta_h": 0.21469
+        },
+        {
+          "scenario_id": "F04",
+          "initial_rank": 2.0,
+          "final_rank": 1.0,
+          "cost": 0.8,
+          "delta_h": 2.255074
+        },
+        {
+          "scenario_id": "F05",
+          "initial_rank": null,
+          "final_rank": null,
+          "cost": 2.1,
+          "delta_h": 0.546611
+        },
+        {
+          "scenario_id": "F06",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 2.0,
+          "delta_h": 1.704676
+        },
+        {
+          "scenario_id": "F07",
+          "initial_rank": 1.5,
+          "final_rank": 1.5,
+          "cost": 0.0,
+          "delta_h": 0.0
+        },
+        {
+          "scenario_id": "F08",
+          "initial_rank": null,
+          "final_rank": null,
+          "cost": 1.9,
+          "delta_h": 1.934462
+        },
+        {
+          "scenario_id": "F09",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 1.1,
+          "delta_h": 1.691006
+        },
+        {
+          "scenario_id": "F10",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 2.1,
+          "delta_h": 1.095269
+        },
+        {
+          "scenario_id": "F11",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 2.1,
+          "delta_h": 0.745258
+        },
+        {
+          "scenario_id": "F12",
+          "initial_rank": 6.5,
+          "final_rank": 2.5,
+          "cost": 2.1,
+          "delta_h": 0.546611
+        }
+      ],
+      "A6_NO_TEMPORAL_CORR": [
+        {
+          "scenario_id": "F02",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 2.1,
+          "delta_h": 1.578461
+        },
+        {
+          "scenario_id": "F03",
+          "initial_rank": 1.0,
+          "final_rank": 5.0,
+          "cost": 2.1,
+          "delta_h": 0.447916
+        },
+        {
+          "scenario_id": "F04",
+          "initial_rank": 2.5,
+          "final_rank": 2.0,
+          "cost": 1.9,
+          "delta_h": 1.955629
+        },
+        {
+          "scenario_id": "F05",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 3.1,
+          "delta_h": 0.911095
+        },
+        {
+          "scenario_id": "F06",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 2.0,
+          "delta_h": 1.988712
+        },
+        {
+          "scenario_id": "F07",
+          "initial_rank": 3.0,
+          "final_rank": 2.5,
+          "cost": 1.8,
+          "delta_h": 0.334661
+        },
+        {
+          "scenario_id": "F08",
+          "initial_rank": 2.0,
+          "final_rank": 3.0,
+          "cost": 1.9,
+          "delta_h": 0.193925
+        },
+        {
+          "scenario_id": "F09",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 1.9,
+          "delta_h": 1.690733
+        },
+        {
+          "scenario_id": "F10",
+          "initial_rank": 1.5,
+          "final_rank": 1.0,
+          "cost": 2.1,
+          "delta_h": 0.625173
+        },
+        {
+          "scenario_id": "F11",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 2.1,
+          "delta_h": 0.728792
+        },
+        {
+          "scenario_id": "F12",
+          "initial_rank": 26.5,
+          "final_rank": 26.5,
+          "cost": 2.1,
+          "delta_h": 0.481026
+        }
+      ],
+      "A7_NO_DIAG_COST": [
+        {
+          "scenario_id": "F02",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 3.8,
+          "delta_h": 1.6372
+        },
+        {
+          "scenario_id": "F03",
+          "initial_rank": 1.0,
+          "final_rank": 5.0,
+          "cost": 2.1,
+          "delta_h": 0.339204
+        },
+        {
+          "scenario_id": "F04",
+          "initial_rank": 2.5,
+          "final_rank": 2.0,
+          "cost": 2.6,
+          "delta_h": 1.59178
+        },
+        {
+          "scenario_id": "F05",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 3.1,
+          "delta_h": 0.842875
+        },
+        {
+          "scenario_id": "F06",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 3.7,
+          "delta_h": 1.889443
+        },
+        {
+          "scenario_id": "F07",
+          "initial_rank": 3.0,
+          "final_rank": 2.5,
+          "cost": 1.8,
+          "delta_h": 0.336434
+        },
+        {
+          "scenario_id": "F08",
+          "initial_rank": 2.0,
+          "final_rank": 1.0,
+          "cost": 2.9,
+          "delta_h": 0.517892
+        },
+        {
+          "scenario_id": "F09",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 4.3,
+          "delta_h": 1.070867
+        },
+        {
+          "scenario_id": "F10",
+          "initial_rank": 1.5,
+          "final_rank": 1.0,
+          "cost": 2.1,
+          "delta_h": 0.632496
+        },
+        {
+          "scenario_id": "F11",
+          "initial_rank": 1.0,
+          "final_rank": 1.0,
+          "cost": 2.1,
+          "delta_h": 0.796776
+        },
+        {
+          "scenario_id": "F12",
+          "initial_rank": 26.5,
+          "final_rank": 26.5,
+          "cost": 3.1,
+          "delta_h": 0.613158
+        }
+      ]
+    }
+  },
+  "non_circular_active_observability": {
+    "provenance": "NON_CIRCULAR_SYNTHETIC_MISMATCHED_WORLD_HELD_OUT_TEST",
+    "n_calib": 60,
+    "n_test": 40,
+    "budget_probes": 2,
+    "seed": 2027,
+    "expert_prior": {
+      "summary": [
+        {
+          "strategy": "NO_ADDITIONAL_PROBES",
+          "likelihood_model": "likelihood-expert-v1.0",
+          "n": 40,
+          "top1_before": 0.125,
+          "top1_after": 0.125,
+          "top3_after": 0.45,
+          "mrr_before": 0.3745,
+          "mrr_after": 0.3745,
+          "mean_h_init": 2.8012,
+          "mean_h_final": 2.8012,
+          "mean_delta_h": 0.0,
+          "mean_rel_delta_h": 0.0,
+          "mean_expected_ig": 0.0,
+          "mean_est_cost": 0.0,
+          "mean_shifted_cost": 0.0,
+          "mean_probes": 0.0,
+          "mean_brier": 0.8553,
+          "mean_latency_ms": 0.0258,
+          "entropy_increased_count": 0,
+          "high_conf_wrong_count": 0
+        },
+        {
+          "strategy": "RANDOM",
+          "likelihood_model": "likelihood-expert-v1.0",
+          "n": 40,
+          "top1_before": 0.125,
+          "top1_after": 0.25,
+          "top3_after": 0.675,
+          "mrr_before": 0.3745,
+          "mrr_after": 0.5092,
+          "mean_h_init": 2.8012,
+          "mean_h_final": 1.9449,
+          "mean_delta_h": 0.8563,
+          "mean_rel_delta_h": 0.3056,
+          "mean_expected_ig": 0.6871,
+          "mean_est_cost": 3.1275,
+          "mean_shifted_cost": 3.3422,
+          "mean_probes": 2.0,
+          "mean_brier": 0.8111,
+          "mean_latency_ms": 0.2267,
+          "entropy_increased_count": 0,
+          "high_conf_wrong_count": 8
+        },
+        {
+          "strategy": "FIXED_ORDER",
+          "likelihood_model": "likelihood-expert-v1.0",
+          "n": 40,
+          "top1_before": 0.125,
+          "top1_after": 0.225,
+          "top3_after": 0.625,
+          "mrr_before": 0.3745,
+          "mrr_after": 0.4674,
+          "mean_h_init": 2.8012,
+          "mean_h_final": 2.0449,
+          "mean_delta_h": 0.7563,
+          "mean_rel_delta_h": 0.2699,
+          "mean_expected_ig": 0.6738,
+          "mean_est_cost": 2.5,
+          "mean_shifted_cost": 2.6322,
+          "mean_probes": 2.0,
+          "mean_brier": 0.9478,
+          "mean_latency_ms": 0.1926,
+          "entropy_increased_count": 0,
+          "high_conf_wrong_count": 8
+        },
+        {
+          "strategy": "COST_ONLY",
+          "likelihood_model": "likelihood-expert-v1.0",
+          "n": 40,
+          "top1_before": 0.125,
+          "top1_after": 0.25,
+          "top3_after": 0.525,
+          "mrr_before": 0.3745,
+          "mrr_after": 0.4584,
+          "mean_h_init": 2.8012,
+          "mean_h_final": 2.1869,
+          "mean_delta_h": 0.6143,
+          "mean_rel_delta_h": 0.2193,
+          "mean_expected_ig": 0.6902,
+          "mean_est_cost": 1.9,
+          "mean_shifted_cost": 2.0031,
+          "mean_probes": 2.0,
+          "mean_brier": 0.8523,
+          "mean_latency_ms": 0.1962,
+          "entropy_increased_count": 1,
+          "high_conf_wrong_count": 5
+        },
+        {
+          "strategy": "IG_ONLY",
+          "likelihood_model": "likelihood-expert-v1.0",
+          "n": 40,
+          "top1_before": 0.125,
+          "top1_after": 0.25,
+          "top3_after": 0.65,
+          "mrr_before": 0.3745,
+          "mrr_after": 0.4917,
+          "mean_h_init": 2.8012,
+          "mean_h_final": 2.1159,
+          "mean_delta_h": 0.6853,
+          "mean_rel_delta_h": 0.2446,
+          "mean_expected_ig": 0.8696,
+          "mean_est_cost": 2.3375,
+          "mean_shifted_cost": 2.5085,
+          "mean_probes": 2.0,
+          "mean_brier": 0.8152,
+          "mean_latency_ms": 0.7942,
+          "entropy_increased_count": 0,
+          "high_conf_wrong_count": 5
+        },
+        {
+          "strategy": "IG_OVER_COST",
+          "likelihood_model": "likelihood-expert-v1.0",
+          "n": 40,
+          "top1_before": 0.125,
+          "top1_after": 0.2,
+          "top3_after": 0.55,
+          "mrr_before": 0.3745,
+          "mrr_after": 0.4295,
+          "mean_h_init": 2.8012,
+          "mean_h_final": 2.1035,
+          "mean_delta_h": 0.6976,
+          "mean_rel_delta_h": 0.249,
+          "mean_expected_ig": 0.8487,
+          "mean_est_cost": 2.1,
+          "mean_shifted_cost": 2.2335,
+          "mean_probes": 2.0,
+          "mean_brier": 0.8821,
+          "mean_latency_ms": 0.7847,
+          "entropy_increased_count": 0,
+          "high_conf_wrong_count": 6
+        },
+        {
+          "strategy": "ALWAYS_ON",
+          "likelihood_model": "likelihood-expert-v1.0",
+          "n": 40,
+          "top1_before": 0.125,
+          "top1_after": 0.425,
+          "top3_after": 0.8,
+          "mrr_before": 0.3745,
+          "mrr_after": 0.6315,
+          "mean_h_init": 2.8012,
+          "mean_h_final": 1.4827,
+          "mean_delta_h": 1.3185,
+          "mean_rel_delta_h": 0.4706,
+          "mean_expected_ig": 1.6107,
+          "mean_est_cost": 8.7,
+          "mean_shifted_cost": 9.2432,
+          "mean_probes": 6.0,
+          "mean_brier": 0.8223,
+          "mean_latency_ms": 0.5211,
+          "entropy_increased_count": 0,
+          "high_conf_wrong_count": 17
+        }
+      ],
+      "paired_stats": {
+        "IG_OVER_COST_vs_NO_ADDITIONAL_PROBES": {
+          "mrr_bootstrap_95ci": {
+            "mean_diff": 0.0549,
+            "ci_low": -0.0694,
+            "ci_high": 0.1811,
+            "n": 40
+          },
+          "mrr_wilcoxon": {
+            "statistic": 239.0,
+            "p_value": 0.316983,
+            "status": "OK"
+          },
+          "cohens_d": 0.1355,
+          "rank_biserial_r": 0.1966,
+          "mcnemar_top1": {
+            "a_only": 7,
+            "b_only": 4,
+            "discordant": 11,
+            "p_value": 0.548828,
+            "status": "OK"
+          },
+          "shifted_cost_bootstrap_95ci": {
+            "mean_diff": 2.2335,
+            "ci_low": 2.1526,
+            "ci_high": 2.3133,
+            "n": 40
+          },
+          "holm_bonferroni": {
+            "raw_p": 0.316983,
+            "adjusted_p": 0.950949,
+            "significant": false,
+            "rank": 4
+          }
+        },
+        "IG_OVER_COST_vs_RANDOM": {
+          "mrr_bootstrap_95ci": {
+            "mean_diff": -0.0798,
+            "ci_low": -0.1854,
+            "ci_high": 0.0266,
+            "n": 40
+          },
+          "mrr_wilcoxon": {
+            "statistic": 127.5,
+            "p_value": 0.085296,
+            "status": "OK"
+          },
+          "cohens_d": -0.2268,
+          "rank_biserial_r": -0.3719,
+          "mcnemar_top1": {
+            "a_only": 3,
+            "b_only": 5,
+            "discordant": 8,
+            "p_value": 0.726562,
+            "status": "OK"
+          },
+          "shifted_cost_bootstrap_95ci": {
+            "mean_diff": -1.1087,
+            "ci_low": -1.3581,
+            "ci_high": -0.8689,
+            "n": 40
+          },
+          "holm_bonferroni": {
+            "raw_p": 0.085296,
+            "adjusted_p": 0.341184,
+            "significant": false,
+            "rank": 3
+          }
+        },
+        "IG_OVER_COST_vs_FIXED_ORDER": {
+          "mrr_bootstrap_95ci": {
+            "mean_diff": -0.0379,
+            "ci_low": -0.1394,
+            "ci_high": 0.061,
+            "n": 40
+          },
+          "mrr_wilcoxon": {
+            "statistic": 149.5,
+            "p_value": 0.507883,
+            "status": "OK"
+          },
+          "cohens_d": -0.1182,
+          "rank_biserial_r": -0.1481,
+          "mcnemar_top1": {
+            "a_only": 3,
+            "b_only": 4,
+            "discordant": 7,
+            "p_value": 1.0,
+            "status": "OK"
+          },
+          "shifted_cost_bootstrap_95ci": {
+            "mean_diff": -0.3988,
+            "ci_low": -0.4805,
+            "ci_high": -0.3148,
+            "n": 40
+          },
+          "holm_bonferroni": {
+            "raw_p": 0.507883,
+            "adjusted_p": 1.0,
+            "significant": false,
+            "rank": 5
+          }
+        },
+        "IG_OVER_COST_vs_COST_ONLY": {
+          "mrr_bootstrap_95ci": {
+            "mean_diff": -0.0289,
+            "ci_low": -0.1576,
+            "ci_high": 0.0902,
+            "n": 40
+          },
+          "mrr_wilcoxon": {
+            "statistic": 203.0,
+            "p_value": 1.0,
+            "status": "OK"
+          },
+          "cohens_d": -0.0712,
+          "rank_biserial_r": 0.0,
+          "mcnemar_top1": {
+            "a_only": 5,
+            "b_only": 7,
+            "discordant": 12,
+            "p_value": 0.774414,
+            "status": "OK"
+          },
+          "shifted_cost_bootstrap_95ci": {
+            "mean_diff": 0.2303,
+            "ci_low": 0.1562,
+            "ci_high": 0.3043,
+            "n": 40
+          },
+          "holm_bonferroni": {
+            "raw_p": 1.0,
+            "adjusted_p": 1.0,
+            "significant": false,
+            "rank": 6
+          }
+        },
+        "IG_OVER_COST_vs_IG_ONLY": {
+          "mrr_bootstrap_95ci": {
+            "mean_diff": -0.0623,
+            "ci_low": -0.1274,
+            "ci_high": -0.0121,
+            "n": 40
+          },
+          "mrr_wilcoxon": {
+            "statistic": 4.0,
+            "p_value": 0.028263,
+            "status": "OK"
+          },
+          "cohens_d": -0.322,
+          "rank_biserial_r": -0.8222,
+          "mcnemar_top1": {
+            "a_only": 0,
+            "b_only": 2,
+            "discordant": 2,
+            "p_value": 0.5,
+            "status": "OK"
+          },
+          "shifted_cost_bootstrap_95ci": {
+            "mean_diff": -0.2751,
+            "ci_low": -0.421,
+            "ci_high": -0.1494,
+            "n": 40
+          },
+          "holm_bonferroni": {
+            "raw_p": 0.028263,
+            "adjusted_p": 0.141315,
+            "significant": false,
+            "rank": 2
+          }
+        },
+        "IG_OVER_COST_vs_ALWAYS_ON": {
+          "mrr_bootstrap_95ci": {
+            "mean_diff": -0.202,
+            "ci_low": -0.3116,
+            "ci_high": -0.0946,
+            "n": 40
+          },
+          "mrr_wilcoxon": {
+            "statistic": 53.5,
+            "p_value": 0.001121,
+            "status": "OK"
+          },
+          "cohens_d": -0.556,
+          "rank_biserial_r": -0.7169,
+          "mcnemar_top1": {
+            "a_only": 2,
+            "b_only": 11,
+            "discordant": 13,
+            "p_value": 0.022461,
+            "status": "OK"
+          },
+          "shifted_cost_bootstrap_95ci": {
+            "mean_diff": -7.0098,
+            "ci_low": -7.1633,
+            "ci_high": -6.8471,
+            "n": 40
+          },
+          "holm_bonferroni": {
+            "raw_p": 0.001121,
+            "adjusted_p": 0.006726,
+            "significant": true,
+            "rank": 1
+          }
+        }
+      },
+      "entropy_curves": {
+        "NO_ADDITIONAL_PROBES": [
+          2.8012,
+          2.8012,
+          2.8012
+        ],
+        "RANDOM": [
+          2.8012,
+          2.3689,
+          1.9449
+        ],
+        "FIXED_ORDER": [
+          2.8012,
+          2.4239,
+          2.0449
+        ],
+        "COST_ONLY": [
+          2.8012,
+          2.4611,
+          2.1869
+        ],
+        "IG_ONLY": [
+          2.8012,
+          2.4776,
+          2.1159
+        ],
+        "IG_OVER_COST": [
+          2.8012,
+          2.4611,
+          2.1035
+        ],
+        "ALWAYS_ON": [
+          2.8012,
+          2.4239,
+          2.0449
+        ]
+      }
+    },
+    "empirical_calib": {
+      "summary": [
+        {
+          "strategy": "NO_ADDITIONAL_PROBES",
+          "likelihood_model": "likelihood-empirical-calib-v1.0",
+          "n": 40,
+          "top1_before": 0.125,
+          "top1_after": 0.125,
+          "top3_after": 0.45,
+          "mrr_before": 0.3745,
+          "mrr_after": 0.3745,
+          "mean_h_init": 2.8012,
+          "mean_h_final": 2.8012,
+          "mean_delta_h": 0.0,
+          "mean_rel_delta_h": 0.0,
+          "mean_expected_ig": 0.0,
+          "mean_est_cost": 0.0,
+          "mean_shifted_cost": 0.0,
+          "mean_probes": 0.0,
+          "mean_brier": 0.8553,
+          "mean_latency_ms": 0.0244,
+          "entropy_increased_count": 0,
+          "high_conf_wrong_count": 0
+        },
+        {
+          "strategy": "RANDOM",
+          "likelihood_model": "likelihood-empirical-calib-v1.0",
+          "n": 40,
+          "top1_before": 0.125,
+          "top1_after": 0.2,
+          "top3_after": 0.575,
+          "mrr_before": 0.3745,
+          "mrr_after": 0.4668,
+          "mean_h_init": 2.8012,
+          "mean_h_final": 2.5681,
+          "mean_delta_h": 0.233,
+          "mean_rel_delta_h": 0.0832,
+          "mean_expected_ig": 0.2335,
+          "mean_est_cost": 3.1275,
+          "mean_shifted_cost": 3.3422,
+          "mean_probes": 2.0,
+          "mean_brier": 0.8283,
+          "mean_latency_ms": 0.215,
+          "entropy_increased_count": 0,
+          "high_conf_wrong_count": 0
+        },
+        {
+          "strategy": "FIXED_ORDER",
+          "likelihood_model": "likelihood-empirical-calib-v1.0",
+          "n": 40,
+          "top1_before": 0.125,
+          "top1_after": 0.05,
+          "top3_after": 0.45,
+          "mrr_before": 0.3745,
+          "mrr_after": 0.3212,
+          "mean_h_init": 2.8012,
+          "mean_h_final": 2.5397,
+          "mean_delta_h": 0.2614,
+          "mean_rel_delta_h": 0.0933,
+          "mean_expected_ig": 0.3009,
+          "mean_est_cost": 2.5,
+          "mean_shifted_cost": 2.6322,
+          "mean_probes": 2.0,
+          "mean_brier": 0.8983,
+          "mean_latency_ms": 0.194,
+          "entropy_increased_count": 0,
+          "high_conf_wrong_count": 0
+        },
+        {
+          "strategy": "COST_ONLY",
+          "likelihood_model": "likelihood-empirical-calib-v1.0",
+          "n": 40,
+          "top1_before": 0.125,
+          "top1_after": 0.175,
+          "top3_after": 0.5,
+          "mrr_before": 0.3745,
+          "mrr_after": 0.4136,
+          "mean_h_init": 2.8012,
+          "mean_h_final": 2.6238,
+          "mean_delta_h": 0.1774,
+          "mean_rel_delta_h": 0.0633,
+          "mean_expected_ig": 0.2088,
+          "mean_est_cost": 1.9,
+          "mean_shifted_cost": 2.0031,
+          "mean_probes": 2.0,
+          "mean_brier": 0.8487,
+          "mean_latency_ms": 0.2131,
+          "entropy_increased_count": 0,
+          "high_conf_wrong_count": 0
+        },
+        {
+          "strategy": "IG_ONLY",
+          "likelihood_model": "likelihood-empirical-calib-v1.0",
+          "n": 40,
+          "top1_before": 0.125,
+          "top1_after": 0.2,
+          "top3_after": 0.5,
+          "mrr_before": 0.3745,
+          "mrr_after": 0.4118,
+          "mean_h_init": 2.8012,
+          "mean_h_final": 2.5294,
+          "mean_delta_h": 0.2717,
+          "mean_rel_delta_h": 0.097,
+          "mean_expected_ig": 0.3137,
+          "mean_est_cost": 3.025,
+          "mean_shifted_cost": 3.241,
+          "mean_probes": 2.0,
+          "mean_brier": 0.8995,
+          "mean_latency_ms": 0.8272,
+          "entropy_increased_count": 0,
+          "high_conf_wrong_count": 0
+        },
+        {
+          "strategy": "IG_OVER_COST",
+          "likelihood_model": "likelihood-empirical-calib-v1.0",
+          "n": 40,
+          "top1_before": 0.125,
+          "top1_after": 0.2,
+          "top3_after": 0.55,
+          "mrr_before": 0.3745,
+          "mrr_after": 0.4207,
+          "mean_h_init": 2.8012,
+          "mean_h_final": 2.5388,
+          "mean_delta_h": 0.2624,
+          "mean_rel_delta_h": 0.0937,
+          "mean_expected_ig": 0.2747,
+          "mean_est_cost": 2.0475,
+          "mean_shifted_cost": 2.1172,
+          "mean_probes": 2.0,
+          "mean_brier": 0.8618,
+          "mean_latency_ms": 0.7848,
+          "entropy_increased_count": 0,
+          "high_conf_wrong_count": 0
+        },
+        {
+          "strategy": "ALWAYS_ON",
+          "likelihood_model": "likelihood-empirical-calib-v1.0",
+          "n": 40,
+          "top1_before": 0.125,
+          "top1_after": 0.25,
+          "top3_after": 0.575,
+          "mrr_before": 0.3745,
+          "mrr_after": 0.4829,
+          "mean_h_init": 2.8012,
+          "mean_h_final": 2.2541,
+          "mean_delta_h": 0.5471,
+          "mean_rel_delta_h": 0.1953,
+          "mean_expected_ig": 0.6815,
+          "mean_est_cost": 8.7,
+          "mean_shifted_cost": 9.2432,
+          "mean_probes": 6.0,
+          "mean_brier": 0.9033,
+          "mean_latency_ms": 0.5142,
+          "entropy_increased_count": 0,
+          "high_conf_wrong_count": 7
+        }
+      ],
+      "paired_stats": {
+        "IG_OVER_COST_vs_NO_ADDITIONAL_PROBES": {
+          "mrr_bootstrap_95ci": {
+            "mean_diff": 0.0462,
+            "ci_low": -0.0543,
+            "ci_high": 0.1483,
+            "n": 40
+          },
+          "mrr_wilcoxon": {
+            "statistic": 219.0,
+            "p_value": 0.399785,
+            "status": "OK"
+          },
+          "cohens_d": 0.1347,
+          "rank_biserial_r": 0.1705,
+          "mcnemar_top1": {
+            "a_only": 6,
+            "b_only": 3,
+            "discordant": 9,
+            "p_value": 0.507812,
+            "status": "OK"
+          },
+          "shifted_cost_bootstrap_95ci": {
+            "mean_diff": 2.1172,
+            "ci_low": 2.0396,
+            "ci_high": 2.1973,
+            "n": 40
+          },
+          "holm_bonferroni": {
+            "raw_p": 0.399785,
+            "adjusted_p": 1.0,
+            "significant": false,
+            "rank": 3
+          }
+        },
+        "IG_OVER_COST_vs_RANDOM": {
+          "mrr_bootstrap_95ci": {
+            "mean_diff": -0.0461,
+            "ci_low": -0.1762,
+            "ci_high": 0.0754,
+            "n": 40
+          },
+          "mrr_wilcoxon": {
+            "statistic": 255.0,
+            "p_value": 0.467022,
+            "status": "OK"
+          },
+          "cohens_d": -0.1159,
+          "rank_biserial_r": -0.1429,
+          "mcnemar_top1": {
+            "a_only": 6,
+            "b_only": 6,
+            "discordant": 12,
+            "p_value": 1.0,
+            "status": "OK"
+          },
+          "shifted_cost_bootstrap_95ci": {
+            "mean_diff": -1.225,
+            "ci_low": -1.4968,
+            "ci_high": -0.9543,
+            "n": 40
+          },
+          "holm_bonferroni": {
+            "raw_p": 0.467022,
+            "adjusted_p": 1.0,
+            "significant": false,
+            "rank": 4
+          }
+        },
+        "IG_OVER_COST_vs_FIXED_ORDER": {
+          "mrr_bootstrap_95ci": {
+            "mean_diff": 0.0995,
+            "ci_low": 0.0003,
+            "ci_high": 0.2041,
+            "n": 40
+          },
+          "mrr_wilcoxon": {
+            "statistic": 156.0,
+            "p_value": 0.115223,
+            "status": "OK"
+          },
+          "cohens_d": 0.2928,
+          "rank_biserial_r": 0.329,
+          "mcnemar_top1": {
+            "a_only": 8,
+            "b_only": 2,
+            "discordant": 10,
+            "p_value": 0.109375,
+            "status": "OK"
+          },
+          "shifted_cost_bootstrap_95ci": {
+            "mean_diff": -0.515,
+            "ci_low": -0.6014,
+            "ci_high": -0.4233,
+            "n": 40
+          },
+          "holm_bonferroni": {
+            "raw_p": 0.115223,
+            "adjusted_p": 0.691338,
+            "significant": false,
+            "rank": 1
+          }
+        },
+        "IG_OVER_COST_vs_COST_ONLY": {
+          "mrr_bootstrap_95ci": {
+            "mean_diff": 0.0071,
+            "ci_low": -0.0914,
+            "ci_high": 0.1135,
+            "n": 40
+          },
+          "mrr_wilcoxon": {
+            "statistic": 221.5,
+            "p_value": 0.820861,
+            "status": "OK"
+          },
+          "cohens_d": 0.0215,
+          "rank_biserial_r": -0.0473,
+          "mcnemar_top1": {
+            "a_only": 5,
+            "b_only": 4,
+            "discordant": 9,
+            "p_value": 1.0,
+            "status": "OK"
+          },
+          "shifted_cost_bootstrap_95ci": {
+            "mean_diff": 0.1141,
+            "ci_low": 0.0379,
+            "ci_high": 0.1939,
+            "n": 40
+          },
+          "holm_bonferroni": {
+            "raw_p": 0.820861,
+            "adjusted_p": 1.0,
+            "significant": false,
+            "rank": 6
+          }
+        },
+        "IG_OVER_COST_vs_IG_ONLY": {
+          "mrr_bootstrap_95ci": {
+            "mean_diff": 0.0089,
+            "ci_low": -0.1316,
+            "ci_high": 0.1458,
+            "n": 40
+          },
+          "mrr_wilcoxon": {
+            "statistic": 282.5,
+            "p_value": 0.797399,
+            "status": "OK"
+          },
+          "cohens_d": 0.02,
+          "rank_biserial_r": 0.0504,
+          "mcnemar_top1": {
+            "a_only": 7,
+            "b_only": 7,
+            "discordant": 14,
+            "p_value": 1.0,
+            "status": "OK"
+          },
+          "shifted_cost_bootstrap_95ci": {
+            "mean_diff": -1.1238,
+            "ci_low": -1.2514,
+            "ci_high": -0.9901,
+            "n": 40
+          },
+          "holm_bonferroni": {
+            "raw_p": 0.797399,
+            "adjusted_p": 1.0,
+            "significant": false,
+            "rank": 5
+          }
+        },
+        "IG_OVER_COST_vs_ALWAYS_ON": {
+          "mrr_bootstrap_95ci": {
+            "mean_diff": -0.0621,
+            "ci_low": -0.1753,
+            "ci_high": 0.0564,
+            "n": 40
+          },
+          "mrr_wilcoxon": {
+            "statistic": 172.5,
+            "p_value": 0.216764,
+            "status": "OK"
+          },
+          "cohens_d": -0.1657,
+          "rank_biserial_r": -0.2581,
+          "mcnemar_top1": {
+            "a_only": 5,
+            "b_only": 7,
+            "discordant": 12,
+            "p_value": 0.774414,
+            "status": "OK"
+          },
+          "shifted_cost_bootstrap_95ci": {
+            "mean_diff": -7.126,
+            "ci_low": -7.3201,
+            "ci_high": -6.9203,
+            "n": 40
+          },
+          "holm_bonferroni": {
+            "raw_p": 0.216764,
+            "adjusted_p": 1.0,
+            "significant": false,
+            "rank": 2
+          }
+        }
+      },
+      "entropy_curves": {
+        "NO_ADDITIONAL_PROBES": [
+          2.8012,
+          2.8012,
+          2.8012
+        ],
+        "RANDOM": [
+          2.8012,
+          2.6936,
+          2.5681
+        ],
+        "FIXED_ORDER": [
+          2.8012,
+          2.658,
+          2.5397
+        ],
+        "COST_ONLY": [
+          2.8012,
+          2.7172,
+          2.6238
+        ],
+        "IG_ONLY": [
+          2.8012,
+          2.6466,
+          2.5294
+        ],
+        "IG_OVER_COST": [
+          2.8012,
+          2.7172,
+          2.5388
+        ],
+        "ALWAYS_ON": [
+          2.8012,
+          2.658,
+          2.5397
+        ]
+      }
+    }
+  },
+  "behavioral_invariant_evaluation": {
+    "provenance": "LIVE_COVERAGE_PLUS_FIXTURE_HTTP200_BENCHMARK",
+    "total_invariants": 11,
+    "live_coverage": {
+      "conclusive": 1,
+      "conclusive_pct": 9.09,
+      "insufficient_evidence": 10,
+      "insufficient_evidence_pct": 90.91,
+      "not_evaluated": 0,
+      "per_invariant": {
+        "INV-01": "INSUFFICIENT_EVIDENCE",
+        "INV-02": "INSUFFICIENT_EVIDENCE",
+        "INV-03": "INSUFFICIENT_EVIDENCE",
+        "INV-04": "INSUFFICIENT_EVIDENCE",
+        "INV-05": "INSUFFICIENT_EVIDENCE",
+        "INV-06": "PASSED",
+        "INV-07": "INSUFFICIENT_EVIDENCE",
+        "INV-08": "INSUFFICIENT_EVIDENCE",
+        "INV-09": "INSUFFICIENT_EVIDENCE",
+        "INV-10": "INSUFFICIENT_EVIDENCE",
+        "INV-11": "INSUFFICIENT_EVIDENCE"
+      }
+    },
+    "http200_silent_failure_comparison": [
+      {
+        "approach": "INFRA_ONLY",
+        "tp": 0,
+        "fp": 0,
+        "fn": 4,
+        "tn": 6,
+        "precision": null,
+        "recall": 0.0,
+        "f1": null,
+        "fpr": 0.0
+      },
+      {
+        "approach": "INFRA_PLUS_ANOMALY_DET",
+        "tp": 0,
+        "fp": 0,
+        "fn": 4,
+        "tn": 6,
+        "precision": null,
+        "recall": 0.0,
+        "f1": null,
+        "fpr": 0.0
+      },
+      {
+        "approach": "INFRA_PLUS_BEHAVIORAL",
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 6,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "fpr": 0.0
+      },
+      {
+        "approach": "AURA_OPS_FULL",
+        "tp": 4,
+        "fp": 0,
+        "fn": 0,
+        "tn": 6,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "fpr": 0.0
+      }
+    ]
+  },
+  "remediation_simulation_evaluation": {
+    "provenance": "SIMULATION_ONLY_NO_REAL_RECOVERY_NO_REAL_MTTR",
+    "n_scenarios": 6,
+    "summary": {
+      "verified_success_rate": 0.1667,
+      "verified_failure_rate": 0.5,
+      "partial_recovery_rate": 0.1667,
+      "inconclusive_rate": 0.1667,
+      "escalation_rate": 0.8333,
+      "false_closure_rate_without_verify": 0.5,
+      "false_closure_rate_with_verify": 0.0,
+      "sod_self_approval_blocked": true,
+      "sod_distinct_approver_allowed": true,
+      "mean_verification_latency_ms": 0.012
+    },
+    "per_scenario": [
+      {
+        "scenario": "SIMULATED_SUCCESS",
+        "exec_status": "SIMULATED_COMPLETED",
+        "verification_status": "VERIFIED_SUCCESS",
+        "invariants_passed": null,
+        "accepted_without_verify": true,
+        "accepted_with_verify": true,
+        "escalated": false,
+        "is_real_execution": false,
+        "latency_ms": 0.023
+      },
+      {
+        "scenario": "SIMULATED_FAILURE",
+        "exec_status": "SIMULATED_FAILED",
+        "verification_status": "VERIFIED_FAILURE",
+        "invariants_passed": null,
+        "accepted_without_verify": false,
+        "accepted_with_verify": false,
+        "escalated": true,
+        "is_real_execution": false,
+        "latency_ms": 0.014
+      },
+      {
+        "scenario": "SIMULATED_TIMEOUT",
+        "exec_status": "SIMULATED_TIMEOUT",
+        "verification_status": "VERIFIED_FAILURE",
+        "invariants_passed": null,
+        "accepted_without_verify": false,
+        "accepted_with_verify": false,
+        "escalated": true,
+        "is_real_execution": false,
+        "latency_ms": 0.01
+      },
+      {
+        "scenario": "SIMULATED_PARTIAL_RECOVERY",
+        "exec_status": "SIMULATED_COMPLETED",
+        "verification_status": "PARTIAL_RECOVERY",
+        "invariants_passed": null,
+        "accepted_without_verify": true,
+        "accepted_with_verify": false,
+        "escalated": true,
+        "is_real_execution": false,
+        "latency_ms": 0.009
+      },
+      {
+        "scenario": "SIMULATED_NO_IMPROVEMENT",
+        "exec_status": "SIMULATED_COMPLETED",
+        "verification_status": "VERIFIED_FAILURE",
+        "invariants_passed": null,
+        "accepted_without_verify": true,
+        "accepted_with_verify": false,
+        "escalated": true,
+        "is_real_execution": false,
+        "latency_ms": 0.009
+      },
+      {
+        "scenario": "SIMULATED_INCONCLUSIVE",
+        "exec_status": "SIMULATED_COMPLETED",
+        "verification_status": "INCONCLUSIVE",
+        "invariants_passed": null,
+        "accepted_without_verify": true,
+        "accepted_with_verify": false,
+        "escalated": true,
+        "is_real_execution": false,
+        "latency_ms": 0.01
+      }
+    ]
+  },
+  "docker_memory_mib": [
+    {
+      "container": "mysql",
+      "mem_mib": 486.1
+    },
+    {
+      "container": "catalog-service",
+      "mem_mib": 431.7
+    },
+    {
+      "container": "booking-service",
+      "mem_mib": 412.2
+    },
+    {
+      "container": "admin-service",
+      "mem_mib": 404.3
+    },
+    {
+      "container": "payment-service",
+      "mem_mib": 398.1
+    },
+    {
+      "container": "auth-service",
+      "mem_mib": 349.9
+    },
+    {
+      "container": "api-gateway",
+      "mem_mib": 330.8
+    },
+    {
+      "container": "notification-service",
+      "mem_mib": 271.9
+    },
+    {
+      "container": "tempo",
+      "mem_mib": 225.4
+    },
+    {
+      "container": "loki",
+      "mem_mib": 72.6
+    },
+    {
+      "container": "grafana",
+      "mem_mib": 65.7
+    },
+    {
+      "container": "alloy",
+      "mem_mib": 64.0
+    },
+    {
+      "container": "prometheus",
+      "mem_mib": 50.7
+    },
+    {
+      "container": "otel-collector",
+      "mem_mib": 38.0
+    },
+    {
+      "container": "frontend",
+      "mem_mib": 11.7
+    }
+  ],
+  "figures_generated": [
+    "fig01_detection_comparison.svg",
+    "fig02_precision_recall_f1.svg",
+    "fig03_confusion_matrices.svg",
+    "fig04_rca_top1_top3.svg",
+    "fig05_mrr_comparison.svg",
+    "fig06_entropy_before_after.svg",
+    "fig07_entropy_progression.svg",
+    "fig08_ig_vs_cost.svg",
+    "fig09_probes_vs_accuracy.svg",
+    "fig10_diagnostic_latency.svg",
+    "fig11_telemetry_overhead.svg",
+    "fig12_behavioral_coverage.svg",
+    "fig13_simulated_remediation.svg",
+    "fig14_ablation_comparison.svg",
+    "fig15_cpu_memory_overhead.svg"
+  ],
+  "png_pdf_export_note": "matplotlib/Pillow not installed in backend/.venv; exported crisp academic vector SVGs + CSV source data without adding bulky packages."
+}

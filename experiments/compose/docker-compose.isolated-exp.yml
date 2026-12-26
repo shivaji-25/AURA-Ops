@@ -1,0 +1,102 @@
+# Minimal isolated experiment subset Compose config (Phase 12D).
+# SAFETY POLICY:
+#   - Uses separate project name `-p aura-exp`, separate network `aura_exp_net`,
+#     and disposable volume `aura_exp_db` (NEVER touches `mycinebook_db_data`!).
+#   - Localhost-only ports (13307 / 18080 / 18082) to prevent LAN exposure.
+#   - ZERO real Razorpay, SMTP, or Azure Blob integrations.
+#   - Only start when host FreeRAM_GB >= 2.0 (currently 0.65 GB free -> DO NOT START!).
+#
+# Validate safely without starting containers:
+#   docker compose -p aura-exp -f experiments/compose/docker-compose.isolated-exp.yml config --quiet
+#
+# Cleanup after approved pilot (ONLY on project `aura-exp`, NEVER on `mycinebook`!):
+#   docker compose -p aura-exp -f experiments/compose/docker-compose.isolated-exp.yml down -v
+
+services:
+  mysql-exp:
+    image: mysql:8.0
+    container_name: aura-exp-mysql
+    restart: "no"
+    environment:
+      - MYSQL_ROOT_PASSWORD=${EXP_MYSQL_ROOT_PASSWORD:-change_me_local_only}
+      - MYSQL_DATABASE=cinebook_catalog_exp
+      - MYSQL_USER=cinebook_exp
+      - MYSQL_PASSWORD=${EXP_MYSQL_PASSWORD:-change_me_local_only}
+    command:
+      - "--innodb-buffer-pool-size=64M"
+      - "--max-connections=30"
+      - "--performance-schema=OFF"
+    ports:
+      - "127.0.0.1:13307:3306"
+    volumes:
+      - aura_exp_db:/var/lib/mysql
+    mem_limit: 256m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - aura_exp_net
+
+  catalog-service-exp:
+    image: mycinebook-catalog-service:latest
+    container_name: aura-exp-catalog-service
+    restart: "no"
+    depends_on:
+      mysql-exp:
+        condition: service_healthy
+    environment:
+      - SPRING_PROFILES_ACTIVE=exp
+      - CATALOG_SERVICE_PORT=8082
+      - DB_HOST=mysql-exp
+      - DB_PORT=3306
+      - DB_USER=cinebook_exp
+      - DB_PASSWORD=${EXP_MYSQL_PASSWORD:-change_me_local_only}
+      - CATALOG_DB_NAME=cinebook_catalog_exp
+      - DB_POOL_SIZE=4
+      - JWT_SECRET=${EXP_JWT_SECRET:-change_me_min_32_chars_local_only_exp}
+      - INTERNAL_API_KEY=${EXP_INTERNAL_KEY:-change_me_local_only_exp}
+      - BOOKING_SERVICE_URL=http://127.0.0.1:65535
+      - AZURE_STORAGE_CONNECTION_STRING=
+      - JAVA_TOOL_OPTIONS=-Xms64m -Xmx192m -XX:+UseSerialGC
+      - MANAGEMENT_SERVER_PORT=9091
+      - MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,prometheus
+    ports:
+      - "127.0.0.1:18082:8082"
+    mem_limit: 384m
+    cpus: 1.0
+    networks:
+      - aura_exp_net
+
+  api-gateway-exp:
+    image: mycinebook-api-gateway:latest
+    container_name: aura-exp-api-gateway
+    restart: "no"
+    depends_on:
+      - catalog-service-exp
+    environment:
+      - GATEWAY_PORT=8080
+      - CATALOG_SERVICE_URL=http://catalog-service-exp:8082
+      - AUTH_SERVICE_URL=http://127.0.0.1:65535
+      - BOOKING_SERVICE_URL=http://127.0.0.1:65535
+      - PAYMENT_SERVICE_URL=http://127.0.0.1:65535
+      - ADMIN_SERVICE_URL=http://127.0.0.1:65535
+      - JWT_SECRET=${EXP_JWT_SECRET:-change_me_min_32_chars_local_only_exp}
+      - JAVA_TOOL_OPTIONS=-Xms64m -Xmx160m -XX:+UseSerialGC
+      - MANAGEMENT_SERVER_PORT=9091
+      - MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,prometheus
+    ports:
+      - "127.0.0.1:18080:8080"
+    mem_limit: 320m
+    cpus: 1.0
+    networks:
+      - aura_exp_net
+
+volumes:
+  aura_exp_db:
+
+networks:
+  aura_exp_net:
+    driver: bridge

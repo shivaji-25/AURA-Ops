@@ -1,7 +1,7 @@
 # AURA-Ops — Research Experimental Design & Evaluation Plan
 
-> **Status:** Phase 1 — Proposed Experiment Plan  
-> **Strict Notice:** **No fault injection has been conducted and no experimental results exist or are fabricated in this document.** All experiments are designed to run safely and reproducibly in later approved phases on a local Windows 11 environment.
+> **Status:** Updated in Phase 12D (`2026-12-26`) — **Tier A zero-leakage replay (`F02–F12`) and bounded read-only `F01` (`LIVE_DEVELOPMENT`) executed via `P12D-D6A7A639`**; see [EXPERIMENT_RESULTS.md](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/docs/EXPERIMENT_RESULTS.md), [FAULT_SCENARIOS.md](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/docs/FAULT_SCENARIOS.md), [EXPERIMENT_DATASET.md](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/docs/EXPERIMENT_DATASET.md), and [GROUND_TRUTH_VALIDATION.md](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/docs/GROUND_TRUTH_VALIDATION.md).  
+> **Strict Notice:** Zero destructive fault injection and zero real infrastructure recovery have been executed. Live Tier B isolated container faults remain gated on `FreeRAM_GB >= 2.0` and explicit developer approval. Historical `RUN-A6592069` remains excluded from RCA evaluation.
 
 ---
 

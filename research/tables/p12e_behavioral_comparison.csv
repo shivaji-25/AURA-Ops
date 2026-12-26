@@ -1,0 +1,5 @@
+approach,tp,fp,fn,tn,precision,recall,f1,fpr
+INFRA_ONLY,0,0,4,6,,0.0,,0.0
+INFRA_PLUS_ANOMALY_DET,0,0,4,6,,0.0,,0.0
+INFRA_PLUS_BEHAVIORAL,4,0,0,6,1.0,1.0,1.0,0.0
+AURA_OPS_FULL,4,0,0,6,1.0,1.0,1.0,0.0

@@ -1,0 +1,386 @@
+[
+  {
+    "run_id": "P12D-D6A7A639",
+    "experiment_id": "EXP-F01-FC6235",
+    "scenario_id": "F01",
+    "execution_mode": "LIVE_DEVELOPMENT",
+    "random_seed": 42,
+    "timestamp_utc": "2026-12-26T06:29:10.915791+00:00",
+    "target_service": "catalog-service",
+    "ground_truth_fault": "NORMAL_BASELINE",
+    "ground_truth_service": "catalog-service",
+    "detection_result": {
+      "workload": {
+        "warmup_requests": 8,
+        "steady_requests": 24,
+        "duration_sec": 8.863,
+        "request_rate_rps": 3.623,
+        "error_count": 0,
+        "error_ratio": 0.0,
+        "warmup_latency_ms": {
+          "count": 8,
+          "min_ms": 16.17,
+          "mean_ms": 29.42,
+          "p50_ms": 32.95,
+          "p95_ms": 36.51,
+          "max_ms": 37.48
+        },
+        "steady_latency_ms": {
+          "count": 24,
+          "min_ms": 15.3,
+          "mean_ms": 25.55,
+          "p50_ms": 26.37,
+          "p95_ms": 32.36,
+          "max_ms": 40.81
+        },
+        "prometheus_snapshot": {
+          "process_cpu_usage": 0.003337,
+          "jvm_heap_used_bytes": 56330120.0,
+          "jvm_threads_live": 45.0,
+          "hikaricp_connections_active": 0.0,
+          "hikaricp_connections_max": 10.0,
+          "http_request_rate": 0.222222,
+          "http_error_rate": null,
+          "http_latency_p95": 0.020227
+        },
+        "loki_log_count_15m": 0,
+        "tempo_trace_count": 0,
+        "false_alerts": 0,
+        "aborted": false,
+        "abort_reason": null
+      },
+      "detectors": {
+        "service_name": "catalog-service",
+        "any_anomaly": false,
+        "anomaly_count": 0,
+        "policy_flagged": false,
+        "policy_agreeing_detectors": [],
+        "policy_disagreeing_detectors": [
+          "THRESHOLD",
+          "ZSCORE"
+        ],
+        "policy_reason": "0/1 detectors flagged anomaly",
+        "detector_disagreement": false,
+        "disagreement_details": [],
+        "missing_evidence_metrics": [
+          "http_error_rate",
+          "http_error_ratio"
+        ],
+        "iforest_model_status": "MODEL_NOT_READY",
+        "per_metric": {
+          "db_pool_utilization": {
+            "THRESHOLD": {
+              "detector_name": "THRESHOLD",
+              "detector_version": "threshold-v1.0",
+              "is_anomaly": false,
+              "observed_value": 0.0,
+              "baseline_value": 0.8,
+              "expected_range": "<= 0.8",
+              "raw_score": null,
+              "threshold": 0.8,
+              "severity": "LOW",
+              "data_quality_status": "VALID",
+              "model_status": "STATISTICAL",
+              "explanation": "db_pool_utilization=0 is within configured threshold bounds.",
+              "detected_at": "2026-12-26T06:29:20.674610+00:00"
+            },
+            "ZSCORE": {
+              "detector_name": "ZSCORE",
+              "detector_version": "zscore-v1.1",
+              "is_anomaly": false,
+              "observed_value": 0.0,
+              "baseline_value": 0.0,
+              "expected_range": "0 (constant)",
+              "raw_score": 0.0,
+              "threshold": 3.0,
+              "severity": "LOW",
+              "data_quality_status": "VALID",
+              "model_status": "STATISTICAL",
+              "explanation": "db_pool_utilization=0 matches constant baseline (std=0).",
+              "detected_at": "2026-12-26T06:29:20.675400+00:00"
+            }
+          },
+          "hikaricp_connections_active": {
+            "ZSCORE": {
+              "detector_name": "ZSCORE",
+              "detector_version": "zscore-v1.1",
+              "is_anomaly": false,
+              "observed_value": 0.0,
+              "baseline_value": 0.0,
+              "expected_range": "0 (constant)",
+              "raw_score": 0.0,
+              "threshold": 3.0,
+              "severity": "LOW",
+              "data_quality_status": "VALID",
+              "model_status": "STATISTICAL",
+              "explanation": "hikaricp_connections_active=0 matches constant baseline (std=0).",
+              "detected_at": "2026-12-26T06:29:20.675957+00:00"
+            }
+          },
+          "hikaricp_connections_max": {
+            "ZSCORE": {
+              "detector_name": "ZSCORE",
+              "detector_version": "zscore-v1.1",
+              "is_anomaly": false,
+              "observed_value": 10.0,
+              "baseline_value": 10.0,
+              "expected_range": "10 (constant)",
+              "raw_score": 0.0,
+              "threshold": 3.0,
+              "severity": "LOW",
+              "data_quality_status": "VALID",
+              "model_status": "STATISTICAL",
+              "explanation": "hikaricp_connections_max=10 matches constant baseline (std=0).",
+              "detected_at": "2026-12-26T06:29:20.676216+00:00"
+            }
+          },
+          "http_error_rate": {
+            "ZSCORE": {
+              "detector_name": "ZSCORE",
+              "detector_version": "zscore-v1.1",
+              "is_anomaly": false,
+              "observed_value": null,
+              "baseline_value": null,
+              "expected_range": null,
+              "raw_score": null,
+              "threshold": 3.0,
+              "severity": "LOW",
+              "data_quality_status": "MISSING",
+              "model_status": "STATISTICAL",
+              "explanation": "Skipped Z-score: data quality is MISSING.",
+              "detected_at": "2026-12-26T06:29:20.676232+00:00"
+            }
+          },
+          "http_error_ratio": {
+            "THRESHOLD": {
+              "detector_name": "THRESHOLD",
+              "detector_version": "threshold-v1.0",
+              "is_anomaly": false,
+              "observed_value": null,
+              "baseline_value": 0.05,
+              "expected_range": "<= 0.05",
+              "raw_score": null,
+              "threshold": 0.15,
+              "severity": "LOW",
+              "data_quality_status": "INSUFFICIENT_DATA",
+              "model_status": "STATISTICAL",
+              "explanation": "Skipped threshold evaluation: data quality is INSUFFICIENT_DATA.",
+              "detected_at": "2026-12-26T06:29:20.676246+00:00"
+            },
+            "ZSCORE": {
+              "detector_name": "ZSCORE",
+              "detector_version": "zscore-v1.1",
+              "is_anomaly": false,
+              "observed_value": null,
+              "baseline_value": null,
+              "expected_range": null,
+              "raw_score": null,
+              "threshold": 3.0,
+              "severity": "LOW",
+              "data_quality_status": "INSUFFICIENT_DATA",
+              "model_status": "STATISTICAL",
+              "explanation": "Skipped Z-score: data quality is INSUFFICIENT_DATA.",
+              "detected_at": "2026-12-26T06:29:20.676255+00:00"
+            }
+          },
+          "http_latency_p95": {
+            "THRESHOLD": {
+              "detector_name": "THRESHOLD",
+              "detector_version": "threshold-v1.0",
+              "is_anomaly": false,
+              "observed_value": 0.020355,
+              "baseline_value": 1.5,
+              "expected_range": "<= 1.5",
+              "raw_score": null,
+              "threshold": 1.5,
+              "severity": "LOW",
+              "data_quality_status": "VALID",
+              "model_status": "STATISTICAL",
+              "explanation": "http_latency_p95=0.02036 is within configured threshold bounds.",
+              "detected_at": "2026-12-26T06:29:20.676274+00:00"
+            },
+            "ZSCORE": {
+              "detector_name": "ZSCORE",
+              "detector_version": "zscore-v1.1",
+              "is_anomaly": false,
+              "observed_value": 0.020355,
+              "baseline_value": 0.032758,
+              "expected_range": "<= 0.1828",
+              "raw_score": -0.2481,
+              "threshold": 3.0,
+              "severity": "LOW",
+              "data_quality_status": "VALID",
+              "model_status": "STATISTICAL",
+              "explanation": "Z-score=-0.25 within normal range (mean=0.03276, eff_std=0.05, n=6).",
+              "detected_at": "2026-12-26T06:29:20.676452+00:00"
+            }
+          },
+          "http_request_rate": {
+            "ZSCORE": {
+              "detector_name": "ZSCORE",
+              "detector_version": "zscore-v1.1",
+              "is_anomaly": false,
+              "observed_value": 0.222222,
+              "baseline_value": 0.006666383333333333,
+              "expected_range": "[-0.1433, 0.1567]",
+              "raw_score": 4.3111,
+              "threshold": 3.0,
+              "severity": "LOW",
+              "data_quality_status": "VALID",
+              "model_status": "STATISTICAL",
+              "explanation": "Suppressed near-zero variance spike: |delta|=0.2156 < min_abs_delta=0.25 (eff_z=4.31, raw_std=0.02138).",
+              "detected_at": "2026-12-26T06:29:20.676684+00:00"
+            }
+          },
+          "jvm_heap_used_bytes": {
+            "ZSCORE": {
+              "detector_name": "ZSCORE",
+              "detector_version": "zscore-v1.1",
+              "is_anomaly": false,
+              "observed_value": 56330120.0,
+              "baseline_value": 76622492.66666667,
+              "expected_range": "[4.006e+07, 1.132e+08]",
+              "raw_score": -1.6652,
+              "threshold": 3.0,
+              "severity": "LOW",
+              "data_quality_status": "VALID",
+              "model_status": "STATISTICAL",
+              "explanation": "Z-score=-1.67 within normal range (mean=7.662e+07, eff_std=1.219e+07, n=60).",
+              "detected_at": "2026-12-26T06:29:20.676906+00:00"
+            }
+          },
+          "jvm_threads_live": {
+            "THRESHOLD": {
+              "detector_name": "THRESHOLD",
+              "detector_version": "threshold-v1.0",
+              "is_anomaly": false,
+              "observed_value": 45.0,
+              "baseline_value": 180.0,
+              "expected_range": "<= 180.0",
+              "raw_score": null,
+              "threshold": 180.0,
+              "severity": "LOW",
+              "data_quality_status": "VALID",
+              "model_status": "STATISTICAL",
+              "explanation": "jvm_threads_live=45 is within configured threshold bounds.",
+              "detected_at": "2026-12-26T06:29:20.676922+00:00"
+            },
+            "ZSCORE": {
+              "detector_name": "ZSCORE",
+              "detector_version": "zscore-v1.1",
+              "is_anomaly": false,
+              "observed_value": 45.0,
+              "baseline_value": 45.06666666666667,
+              "expected_range": "[39.07, 51.07]",
+              "raw_score": -0.0333,
+              "threshold": 3.0,
+              "severity": "LOW",
+              "data_quality_status": "VALID",
+              "model_status": "STATISTICAL",
+              "explanation": "Z-score=-0.03 within normal range (mean=45.07, eff_std=2, n=60).",
+              "detected_at": "2026-12-26T06:29:20.677128+00:00"
+            }
+          },
+          "process_cpu_usage": {
+            "THRESHOLD": {
+              "detector_name": "THRESHOLD",
+              "detector_version": "threshold-v1.0",
+              "is_anomaly": false,
+              "observed_value": 0.003337,
+              "baseline_value": 0.75,
+              "expected_range": "<= 0.75",
+              "raw_score": null,
+              "threshold": 0.75,
+              "severity": "LOW",
+              "data_quality_status": "VALID",
+              "model_status": "STATISTICAL",
+              "explanation": "process_cpu_usage=0.003337 is within configured threshold bounds.",
+              "detected_at": "2026-12-26T06:29:20.677142+00:00"
+            },
+            "ZSCORE": {
+              "detector_name": "ZSCORE",
+              "detector_version": "zscore-v1.1",
+              "is_anomaly": false,
+              "observed_value": 0.003337,
+              "baseline_value": 0.0004554150943396227,
+              "expected_range": "<= 0.06046",
+              "raw_score": 0.1441,
+              "threshold": 3.0,
+              "severity": "LOW",
+              "data_quality_status": "VALID",
+              "model_status": "STATISTICAL",
+              "explanation": "Z-score=0.14 within normal range (mean=0.0004554, eff_std=0.02, n=53).",
+              "detected_at": "2026-12-26T06:29:20.677371+00:00"
+            }
+          },
+          "multivariate_features": {
+            "ISOLATION_FOREST": {
+              "detector_name": "ISOLATION_FOREST",
+              "detector_version": "iforest-v1.0",
+              "is_anomaly": false,
+              "observed_value": null,
+              "baseline_value": null,
+              "expected_range": "decision_function >= 0.0",
+              "raw_score": null,
+              "threshold": 0.0,
+              "severity": "LOW",
+              "data_quality_status": "INSUFFICIENT_DATA",
+              "model_status": "MODEL_NOT_READY",
+              "explanation": "MODEL_NOT_READY: insufficient representative telemetry for Isolation Forest training.",
+              "detected_at": "2026-12-26T06:29:20.677384+00:00"
+            }
+          }
+        }
+      }
+    },
+    "detection_latency_ms": 48.6,
+    "predicted_root_cause": null,
+    "predicted_service": null,
+    "ground_truth_rank": null,
+    "rca_latency_ms": null,
+    "initial_entropy": null,
+    "final_entropy": null,
+    "entropy_reduction": null,
+    "selected_probes": [],
+    "probe_count": 0,
+    "estimated_cost": null,
+    "measured_overhead": null,
+    "behavioral_status": "PASSED",
+    "simulated_recovery_status": null,
+    "restoration_status": "RESTORED_VERIFIED",
+    "evidence_references": [
+      "derived://catalog-service/db_pool_utilization",
+      "derived://catalog-service/http_error_ratio",
+      "http://localhost:8080/api/bookings/internal/active-count",
+      "http://localhost:8080/api/catalog/movies",
+      "http://localhost:8080/api/catalog/movies/featured",
+      "http://localhost:8080/api/catalog/theaters",
+      "http://localhost:8080/api/catalog/theaters/map",
+      "loki://query_range?service=catalog-service&window=15m",
+      "prometheus://query?template=hikaricp_connections_active&service=catalog-service",
+      "prometheus://query?template=hikaricp_connections_max&service=catalog-service",
+      "prometheus://query?template=http_error_rate&service=catalog-service",
+      "prometheus://query?template=http_latency_p95&service=catalog-service",
+      "prometheus://query?template=http_request_rate&service=catalog-service",
+      "prometheus://query?template=jvm_heap_used_bytes&service=catalog-service",
+      "prometheus://query?template=jvm_threads_live&service=catalog-service",
+      "prometheus://query?template=process_cpu_usage&service=catalog-service",
+      "prometheus://query_range?template=hikaricp_connections_active&service=catalog-service",
+      "prometheus://query_range?template=hikaricp_connections_max&service=catalog-service",
+      "prometheus://query_range?template=http_error_rate&service=catalog-service",
+      "prometheus://query_range?template=http_latency_p95&service=catalog-service",
+      "prometheus://query_range?template=http_request_rate&service=catalog-service",
+      "prometheus://query_range?template=jvm_heap_used_bytes&service=catalog-service",
+      "prometheus://query_range?template=jvm_threads_live&service=catalog-service",
+      "prometheus://query_range?template=process_cpu_usage&service=catalog-service",
+      "tempo://search?service=catalog-service"
+    ],
+    "configuration_version": "exp-phase12d-v1.0",
+    "details": {
+      "is_real_execution": false,
+      "inv06_http_status": 404,
+      "detection_hit": true,
+      "provenance": "LIVE_READ_ONLY_SHARED_DEV_STACK"
+    }
+  }
+]

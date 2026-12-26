@@ -1,7 +1,8 @@
 # AURA-Ops — Project Status
 
-> **Current Phase:** **Phases 0–12C Complete (authorized scope)** | **Ready for Phase 12D approval** (`12C-06` RO DB views & `12C-01` hardening await explicit approval)  
-> **Last Updated:** 2026-12-25
+> **Current Phase:** **Phases 0–12F Complete (authorized scope)** | **Ready for Phase 13** (`12C-06` RO views, `12C-01` hardening, root restore drill & ADR sign-off remain pending approval)  
+> **Last Updated:** 2026-12-26  
+> **Git Baseline:** `bc5a4e9` (`origin/main`, Phase 12D changes local — not pushed); local PDF report: `docs/AURA-Ops_Project_Completion_Report_Phase_0_to_12C.pdf`
 
 ---
 
@@ -23,8 +24,11 @@
 | **Phase 11** | Integration Testing & Controlled Fault Experiments (`experiments/`, `F01`–`F12`, `RUN-A6592069`) | **COMPLETE AND VERIFIED** | `F01` `LIVE_ISOLATED` (`0` errors, `INV-06` `PASSED`); `F02`–`F12` isolated (`FIXTURE_BASED`/`SIMULATED`); **`61/61`** backend (`task-1561` + `task-1596`) + **`2/2`** framework tests green (`PHASE_11_VERIFICATION_REPORT.md`) |
 | **Phase 12A** | Independent Complete Repository Audit (Read-Only) | **COMPLETE — GAPS IDENTIFIED** | `38/61` requirements `VERIFIED_COMPLETE`, `12` partial, `6` missing, `4` sim/fixture, `1` blocked; `65/66` single-shot pytest (`task-1636`, 1 test poll race); Holm-Bonferroni & circularity audit documented (`COMPLETE_PROJECT_AUDIT.md`) |
 | **Phase 12B** | Interactive Login, Argon2id, Cookie+CSRF, User Mgmt, Rate Limiting, RCA Containment, Vitest & Bug Fixes | **COMPLETE AND VERIFIED** | Alembic `0007` (`18` tables); **`71/71`** single-shot Python (`task-1750`, `283.22s`) + **`3/3`** Vitest + `vite build` (`2,874` modules) all green (`PHASE_12B_VERIFICATION_REPORT.md`) |
-| **Phase 12C** | Behavioral RCA/Diagnostics Wiring, `InvariantScheduler`, RO-DB SQL Proposal, Optional Exporter Profiles, Honest `UNKNOWN` Health | **COMPLETE (AUTH. SCOPE)** | `77/78` single-shot (`task-2079`, `198.67s`) + `1/1` fixed Loki window rerun (`task-2088`, `2.95s`); `4/4` Vitest + `vite build` (`2,874` modules); `12C-06` RO views & `12C-01` rotation await approval (`PHASE_12C_VERIFICATION_REPORT.md`) |
-| **Phase 12D–12F** | Non-Leaking Live Faults, Full Baselines/Ablations, Security Hardening & Final Regression | **PENDING APPROVAL** | Stopped before Phase 12D (`docs/MASTER_COMPLETION_TRACKER.md`) |
+| **Phase 12C** | Behavioral RCA/Diagnostics Wiring, `InvariantScheduler`, RO-DB SQL Proposal (`TOTAL_MISSING_REFS=0`), Optional Exporter Profiles, Honest `UNKNOWN` Health | **COMPLETE (AUTH. SCOPE)** | `77/78` single-shot (`task-2174`, `293.94s`; Loki `6h` passed, sole fail transient Loki `/ready` `503` — later `200 ready`); `4/4` Vitest (`31.42s`) + `vite build` (`2,874` modules, `18.85s`, `task-2196`); `12C-06` RO views, `12C-01` hardening & exporters await approval (`PHASE_12C_VERIFICATION_REPORT.md`) |
+| **Phase 12D** | Genuine Zero-Leakage `RcaEngine` Integration & `P12D-D6A7A639` Controlled Suite (`F01` `LIVE_DEVELOPMENT`, `F02–F12` Replay/Fixture/Sim) | **COMPLETE (AUTH. SCOPE)** | **`84/84` single-shot Python (`task-2373`, `231.51s`, `RC=0`)**; **`4/4` Vitest (`11.81s`)** + **`vite build` (`2,874` modules, `9.86s`, `task-2394`)**; **`EXP_COMPOSE_RC=0`**; **`RESTORED_VERIFIED`** (`PHASE_12D_VERIFICATION_REPORT.md`) |
+| **Phase 12E** | Non-Circular Research Eval (`calib=60`, `test=40`), `B1–B5` Baselines, `A1–A7` Ablations, ML Eval, Holm-Bonferroni, `15` SVGs & Research Docs | **COMPLETE (AUTH. SCOPE)** | **`89/89` single-shot Python (`task-2473`, `205.53s`, `RC=0`)**; **`4/4` Vitest (`19.94s`)** + **`vite build` (`2,874` modules, `18.56s`, `task-2491`)**; `RQ1=INCONCLUSIVE`, `RQ2–RQ5=PARTIALLY_SUPPORTED` (`PHASE_12E_VERIFICATION_REPORT.md`) |
+| **Phase 12F** | Security Hygiene Scan, `4` CI Workflows, ESLint Config, Backup/Restore Doc, `ADR-008` Refresh, Perf Report & Final Regression | **COMPLETE (AUTH. SCOPE)** | **`89/89` single-shot Python (`task-2532`, `203.86s`, `RC=0`)**; **`HYGIENE_RC=0`** (`292` files, `0` leaks); **`YAML_RC=0`**; **`4/4` Vitest + `vite build`** (`PHASE_12F_VERIFICATION_REPORT.md`) |
+| **Phase 13** | IEEE Research Paper, College Report, Presentation Slides & Demo Script | **PENDING APPROVAL** | Stopped before Phase 13 (`docs/RELEASE_READINESS.md`) |
 
 ---
 

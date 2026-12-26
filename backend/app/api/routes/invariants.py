@@ -45,11 +45,23 @@ def get_invariant_scheduler_status(
 @router.get("/evaluations", response_model=list[InvariantEvaluationDto], summary="List historical invariant evaluations")
 def list_evaluations(
     status: str | None = Query(default=None),
+    invariant_code: str | None = Query(default=None),
+    source_type: str | None = Query(default=None),
+    severity: str | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
     _: Principal = Depends(require_viewer),
     svc: InvariantService = Depends(get_invariant_service),
 ) -> list[InvariantEvaluationDto]:
-    return [InvariantEvaluationDto.model_validate(x) for x in svc.list_evaluations(status=status, limit=limit)]
+    return [
+        InvariantEvaluationDto.model_validate(x)
+        for x in svc.list_evaluations(
+            status=status,
+            invariant_code=invariant_code,
+            source_type=source_type,
+            severity=severity,
+            limit=limit,
+        )
+    ]
 
 
 @router.get("/violations", response_model=list[InvariantEvaluationDto], summary="List confirmed FAILED invariant violations")

@@ -94,6 +94,17 @@ METRIC_TEMPLATES: dict[str, MetricTemplate] = {
     ),
 }
 
+GROUPED_METRIC_TEMPLATES: dict[str, str] = {
+    "process_cpu_usage": 'process_cpu_usage{job="mycinebook-services"}',
+    "jvm_heap_used_bytes": 'sum by (service) (jvm_memory_used_bytes{job="mycinebook-services", area="heap"})',
+    "jvm_heap_max_bytes": 'sum by (service) (jvm_memory_max_bytes{job="mycinebook-services", area="heap"})',
+    "http_request_rate": 'sum by (service) (rate(http_server_requests_seconds_count{job="mycinebook-services"}[1m]))',
+    "http_error_rate": 'sum by (service) (rate(http_server_requests_seconds_count{job="mycinebook-services", outcome=~"CLIENT_ERROR|SERVER_ERROR"}[1m]))',
+    "http_latency_p95": 'histogram_quantile(0.95, sum by (service, le) (rate(http_server_requests_seconds_bucket{job="mycinebook-services"}[1m])))',
+    "hikaricp_connections_active": 'hikaricp_connections_active{job="mycinebook-services"}',
+    "hikaricp_connections_max": 'hikaricp_connections_max{job="mycinebook-services"}',
+}
+
 
 class PrometheusAdapter:
     """Read-only Prometheus adapter restricted to allowlisted metric templates."""
@@ -152,6 +163,30 @@ class PrometheusAdapter:
             external_ref=f"prometheus://query?template={metric_key}&service={service}",
             source_available=True,
         )
+
+    def query_instant_all_services(self, metric_key: str) -> dict[str, float | None]:
+        """Execute a single grouped PromQL query returning {service: float | None}."""
+        promql = GROUPED_METRIC_TEMPLATES.get(metric_key)
+        if promql is None:
+            raise AdapterQueryError(f"Metric template '{metric_key}' is not allowlisted for grouped query.")
+        payload = self._client.get_json("/api/v1/query", params={"query": promql})
+        if payload.get("status") != "success":
+            raise AdapterQueryError(f"Prometheus query failed: {payload.get('errorType', 'unknown')}")
+        out: dict[str, float | None] = {}
+        for item in payload.get("data", {}).get("result", []):
+            svc = item.get("metric", {}).get("service")
+            if svc not in ALLOWED_PROMETHEUS_SERVICES:
+                continue
+            val_pair = item.get("value", [])
+            raw = val_pair[1] if len(val_pair) >= 2 else None
+            try:
+                num = float(raw) if raw is not None else None
+                if num is not None and (num != num or num in (float("inf"), float("-inf"))):
+                    num = None
+            except (TypeError, ValueError):
+                num = None
+            out[svc] = num
+        return out
 
     def query_range(
         self,

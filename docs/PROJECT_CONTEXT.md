@@ -1,9 +1,10 @@
 # AURA-Ops — Project Context
 
 > **Research Title:** *AURA-Ops — Active Uncertainty-Guided Root-Cause Analysis and Verified Remediation in Self-Healing Cloud Applications*  
-> **Phase:** Phases 0–12C Complete (authorized scope; ready for Phase 12D approval)  
+> **Phase:** Phases 0–12F Complete (authorized scope; ready for Phase 13 approval)  
 > **Target System:** `MyCineBook/` (existing movie ticket booking microservices application)  
-> **Last Updated:** 2026-12-25
+> **Last Updated:** 2026-12-26  
+> **Repository Baseline:** GitHub `origin/main` at commit `bc5a4e9` (`MyCineBook` linked via `.gitmodules`); local 4-page PDF report `docs/AURA-Ops_Project_Completion_Report_Phase_0_to_12C.pdf`
 
 ---
 
@@ -167,9 +168,9 @@ docker compose up --build
 
 - **Zero business-logic edits in `MyCineBook/`:** All controllers, entities, DTOs, services, and database schemas remain untouched (`BASELINE_KNOWN` flaws preserved for research evaluation).
 - **Approved Option A (Phase 3 Minimal Observability):** Added `spring-boot-starter-actuator` and `micrometer-registry-prometheus` to the 7 `MyCineBook/*/pom.xml` files plus `/actuator/health` and `/actuator/prometheus` security permit rules in 5 resource services. Management endpoints run on internal Docker port `9091` only (`docker-compose.cinebook.override.yml`), alongside mounted OpenTelemetry Java Agent `v2.11.0`.
-- **Docker Execution Choice (Approved Option 1):** Stopped 7 conflicting native JDK-24 processes (`8080`–`8086`) and run `MyCineBook` (`mycinebook` project) + staged `observability/` (`compose.observability.yml`) inside Docker Desktop (`~3,010.6 MiB` total RAM for all 15 containers within `7.602 GiB` WSL2 ceiling).
-- **Secrets & Persistence Safety:** Zero credentials or `.env` secrets are exposed in repo docs; `mycinebook_db_data` is preserved (`no docker compose down -v`).
-- **Python Environment Ready:** Isolated `backend/.venv` (`Python 3.14.3`) verified; Phase 4 FastAPI backend implementation remains paused pending developer approval.
+- **Docker Execution Choice (Approved Option 1):** Stopped 7 conflicting native JDK-24 processes (`8080`–`8086`) and run `MyCineBook` (`mycinebook` project) + staged `observability/` (`compose.observability.yml`) inside Docker Desktop (**`3,504.45 MiB` / ~`3.42 GiB`** total RSS for all 15 containers on `2026-12-26`, within `7.602 GiB` WSL2 ceiling; host `15.69 GB` RAM, **`0.49 GB` free**, `67.24 GB` disk free).
+- **Secrets & Persistence Safety:** Zero credentials or `.env` secrets are exposed in repo docs; `mycinebook_db_data` is preserved (`no docker compose down -v`). `aura_ops_app` holds zero grants on `cinebook_*` schemas.
+- **Current Implementation State (`2026-12-26`):** Phases 0–12C complete (authorized scope) including FastAPI backend, `aura_ops` (`18` tables, Alembic `0001–0007`), Argon2id auth + CSRF, ML anomaly detection, RCA (`ranker-v1.1`), active diagnostics (`9` probes), behavioral invariants (`INV-01..11` + `InvariantScheduler`), `SIMULATION_ONLY` remediation, and React dashboard (`2,874` modules). Phase 12D plan & safety policy are ready (`docs/PHASE_12D_IMPLEMENTATION_PLAN.md`, `docs/EXPERIMENT_SAFETY.md`) pending developer approval.
 
 ## 8. Phase 0–3 Documentation Index
 

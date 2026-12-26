@@ -1,50 +1,50 @@
 # AURA-Ops — Read-Only Business Evidence Access Plan (`READ_ONLY_EVIDENCE_ACCESS_PLAN.md`)
 
-> **Status:** **PROPOSAL ONLY — NOT EXECUTED** (requires explicit developer approval before creating any SQL view or DB account).  
-> **SQL Artifact:** [ro_evidence_views_proposal.sql](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/observability/sql/ro_evidence_views_proposal.sql) (verified read-only against actual MySQL `information_schema.COLUMNS` on `2026-12-25`).  
-> **Security Baseline:** Existing `aura_ops_app` has **ZERO** SQL privileges on `cinebook_*` business schemas. This proposal preserves that separation.
->
-> **Actual Schema Corrections (`2026-12-25`):**
-> - `cinebook_admin` uses table **`settlement`** (not `settlement_payment`).
-> - `cinebook_booking.booking` has `show_date` and `show_time` — **no `cancelled_at` or `show_date_time` column** — so `INV-05` cannot compute the 2-hour cutoff from SQL alone and additionally requires `booking-service` cancellation event logs.
-> - `cinebook_catalog.showtime` + `cinebook_catalog.movie.duration` **can** supply `INV-08` intervals completely via read-only view, and `cinebook_booking.review` **can** supply aggregate `INV-09` integrity checks without exposing `cust_id`, `cust_name`, or `review_text`.
-> - `cinebook_payment.razorpay_config` and `cinebook_auth.otp_store` / `customer` / `admin` are explicitly excluded.
+> **Status:** **PROPOSAL ONLY — NOT EXECUTED** (`aura_ops_ro` count = `0`, `aura_ops_ro_views` count = `0`, confirmed `2026-12-26`).  
+> **SQL Artifact:** [ro_evidence_views_proposal.sql](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/observability/sql/ro_evidence_views_proposal.sql) (`TOTAL_MISSING_REFS = 0` against real MySQL `information_schema.COLUMNS`).  
+> **Security Baseline:** `aura_ops_app` holds **ZERO** SQL grants on `cinebook_*` business schemas. This proposal preserves that strict separation via a dedicated `aura_ops_ro` account restricted to `SELECT ON aura_ops_ro_views.*`.
 
 ---
 
-## 1. Guiding Security Principles
+## 1. Real Schema Corrections Found During Validation (`2026-12-26`)
 
-1. **Aggregate / Boolean First:** Prefer boolean consistency flags, counts, and anonymized hashes over raw customer or payment rows.
-2. **Dedicated Least-Privilege Account:** If approved, create a separate `aura_ops_ro` MySQL user granted `SELECT` **only** on dedicated `aura_ops_ro_views.*` views — never direct `SELECT` on base `cinebook_*` tables, and never reusing `aura_ops_app`.
-3. **Zero PII / Payment Secrets:** Exclude customer emails, names, phone numbers, passwords, password hashes, OTPs, JWTs, Razorpay secrets, and raw card/payment payloads.
-4. **Bounded Read-Only Queries:** Strict `LIMIT` / time-window filters, indexed join keys, and query timeout.
-5. **Instant Rollback:** `DROP USER 'aura_ops_ro'@'%';` and `DROP VIEW` on each view immediately restores zero access with zero impact on `MyCineBook`.
-
----
-
-## 2. Per-Invariant View Proposal (`8` DB-Dependent Invariants)
-
-| Invariant | Required Business Schema & Tables | Minimum Columns Needed | Proposed Read-Only View | Sensitive Fields Excluded | Output Schema (Example) | Query Cost / Index Note |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`INV-01`** | `cinebook_booking`: `booking`, `seat_lock` | `showtime_id`, `seat_no`, `status`, `updated_at` | `v_inv01_booking_seat_lock` | `cust_id`, `cust_email`, `cust_name`, `payment_reference` | `(showtime_id, seat_no, booking_status, lock_count, is_consistent)` | Indexed on `(showtime_id, seat_no)` |
-| **`INV-02`** | `cinebook_booking`: `booking` | `booking_group`, `booking_ref`, `seat_no`, `showtime_id`, `status` | `v_inv02_booking_group_consistency` | `cust_id`, `cust_email`, `cust_name` | `(group_hash, distinct_statuses, ref_format_valid, row_count)` | Windowed by `created_at >= NOW() - 1 DAY` |
-| **`INV-03`** | `cinebook_payment`: `payment_order`; `cinebook_booking`: `booking` | `status`, `razorpay_payment_id IS NOT NULL`, `booking_group`, `amount_paise` | `v_inv03_paid_order_match` | `razorpay_signature`, `cust_email`, raw gateway JSON | `(order_hash, has_payment_id, booking_exists, amount_matches)` | Join on `booking_group` index |
-| **`INV-04`** | `cinebook_payment`: `payment_order` | `status`, `refund_id IS NOT NULL`, `failure_reason`, `updated_at` | `v_inv04_refund_state_check` | `razorpay_signature`, customer PII | `(order_hash, payment_status, has_refund_id, updated_at)` | Flags known `BASELINE_KNOWN` rollback bug |
-| **`INV-05`** | `cinebook_booking`: `booking` | `status`, `cancelled_at`, `show_date_time` | `v_inv05_cancellation_cutoff` | `cust_id`, `cust_email`, `cust_name` | `(booking_hash, minutes_before_showtime, is_compliant)` | Filter `status='CANCELLED'` + time window |
-| **`INV-07`** | `cinebook_auth`: `theater_owner` | `owner_id`, `is_active` (correlated with auth log events) | `v_inv07_inactive_owner_ids` | `email`, `password_hash`, `phone`, `name`, tokens | `(owner_hash, is_active)` | Primary key lookup only |
-| **`INV-10`** | `cinebook_admin`: `settlement_payment`, `commission_config` | `owner_id`, `amount_paid`, `commission_pct`, `paid_at` | `v_inv10_settlement_bounds` | Owner bank details, email, name | `(owner_hash, total_paid, computed_share, within_bounds)` | Aggregate `SUM()` per owner |
-| **`INV-11`** | `cinebook_catalog`: `screen_layout`, `seat_category` | `theater_id`, `screen_name`, `total_seat_count`, `layout_json` | `v_inv11_screen_layout_integrity` | None (pure layout metadata) | `(theater_id, screen_name, declared_count, computed_count, categories_valid)` | Small config table scan |
+| Finding | Impact & Fix Applied in SQL Proposal |
+| :--- | :--- |
+| `cinebook_admin` table is `settlement` (not `settlement_payment`) | View `v_inv10_settlement_totals` queries `cinebook_admin.settlement` + scalar subquery for `commission_config` + `booking`/`theater` join for `gross_booking_sales` (avoids `CROSS JOIN` dropping rows when config empty). |
+| `cinebook_booking.booking` lacks `cancelled_at` & `show_date_time` | **`INV-05` cannot compute the 2-hour cancellation cutoff from SQL alone.** View exports only `show_date`/`show_time` for correlation with `booking-service` cancellation event logs; without log timestamps, `INV-05` must remain `INSUFFICIENT_EVIDENCE`. |
+| `cinebook_catalog.movie.duration` is `varchar(20)` | Changed `v_inv08_showtime_intervals` to return raw `duration_raw` so Python parses formats explicitly (no silent SQL coercion to `0` minutes). |
+| `theater_owner.is_active` and `movie.is_active` are `bit(1)` | Cast `CAST(t.is_active AS UNSIGNED)` and filter `m.is_active = b'1'` for clean driver output. |
+| Orphan `seat_lock` rows missed by `LEFT JOIN` | Added companion view `v_inv01_orphan_seat_locks` catching locks with zero matching `booking`. |
+| `payment_order.booking_group` is nullable & unindexed | Documented in `INV-03`; 1-day `updated_at` window bounds table scan. |
+| Sensitive tables excluded outright | `cinebook_payment.razorpay_config`, `cinebook_auth.otp_store`, `cinebook_auth.customer`, and `cinebook_auth.admin` are **never** referenced. |
 
 ---
 
-## 3. Approval & Rollback Procedure
+## 2. Complete 11-Invariant Evidence Mapping (`INV-01` through `INV-11`)
 
-- **Approval Required:** Explicit developer sign-off before executing any `CREATE VIEW` or `CREATE USER 'aura_ops_ro'`.
-- **Data Retention:** AURA-Ops stores only compact evaluation summaries (`invariant_evaluations`), never raw view rows.
-- **Privacy:** All IDs exported from views use SHA-256 salted hashes (`*_hash`) — zero raw emails, names, phone numbers, or payment credentials cross the database boundary.
-- **Rollback:**
+| ID | Existing Evidence | Missing Evidence | Required Real DB Fields | Proposed Restricted View | Privacy Implications | Feasibility | Expected Validation Result |
+| :--- | :--- | :--- | :--- | :--- | :--- | :---: | :--- |
+| **`INV-01`** | Declarative rule + fixtures | Live booking & lock rows | `booking(showtime_id, seat_no, status)`, `seat_lock(showtime_id, seat_no)` | `v_inv01_booking_seat_lock` + `v_inv01_orphan_seat_locks` | Excludes `cust_id`, `payment_reference`, PII | **High** (after approval) | `PASSED` or `FAILED` |
+| **`INV-02`** | Declarative rule + fixtures | Live booking group rows | `booking(booking_group, cust_id, showtime_id, status, booking_ref, seat_no, created_at)` | `v_inv02_booking_group_consistency` | `SHA2` hashed group ID; `COUNT(DISTINCT cust_id)` only | **High** (after approval) | `PASSED` or `FAILED` |
+| **`INV-03`** | Declarative rule + fixtures | Live payment & booking rows | `payment_order(payment_order_id, razorpay_payment_id, amount_paise, booking_group, status, updated_at)`, `booking(booking_group, amount)` | `v_inv03_paid_order_match` | `SHA2` order hash; boolean `has_payment_id`; excludes email/name/`razorpay_config` | **High** (after approval) | `PASSED` or `FAILED` (if `booking_group` non-null) |
+| **`INV-04`** | Declarative rule + `BASELINE_KNOWN` | Live failed/refunded orders | `payment_order(payment_order_id, status, refund_id, failure_reason, updated_at)` | `v_inv04_refund_state_check` | `SHA2` hash; boolean flags only; excludes raw failure/PII text | **High** (after approval) | Flags `BASELINE_KNOWN` rollback bug if triggered |
+| **`INV-05`** | Declarative rule + fixtures | **`cancelled_at` absent in DB** + cancellation logs | `booking(booking_id, status, show_date, show_time)` + **external `booking-service` log timestamp** | `v_inv05_cancelled_showtimes` *(partial)* | `SHA2` booking hash only; zero PII | **Partial / Log-Dependent** | **`INSUFFICIENT_EVIDENCE`** without cancellation logs |
+| **`INV-06`** | **Live HTTP 404 via API Gateway** | None | None (no DB needed) | None | Zero PII | **Live Complete** | **`PASSED`** (verified live) |
+| **`INV-07`** | Declarative rule + fixtures | Inactive owner IDs + auth logs | `theater_owner(owner_id, is_active)` | `v_inv07_inactive_owner_ids` | `SHA2` owner hash + `is_active` (`0`/`1`); zero email/hash/phone/OTP | **High** (correlated w/ auth logs) | `PASSED` / `INSUFFICIENT_EVIDENCE` (no failed auth events) |
+| **`INV-08`** | Partial public catalog API (lacks `endDateTime`) | Raw `movie.duration` + all active showtimes | `showtime(movie_id, screen, show_date, show_time)`, `movie(movie_id, theater_id, duration, is_active)` | `v_inv08_showtime_intervals` | Zero PII (public catalog metadata) | **High** (Python duration parser) | `PASSED` / `FAILED` / `INSUFFICIENT_EVIDENCE` (unparseable duration) |
+| **`INV-09`** | Partial public reviews API (`0` reviews) | Aggregate review counts | `review(rating, booking_id)` | `v_inv09_review_integrity` | Pure aggregate counts; excludes `cust_id`, `cust_name`, `review_text` | **High** | `PASSED` or `INSUFFICIENT_EVIDENCE` (if 0 reviews) |
+| **`INV-10`** | Declarative rule + `BASELINE_KNOWN` | Settlement totals & gross sales | `settlement(owner_id, status, amount)`, `commission_config(commission_pct)`, `theater(theater_id, owner_id)`, `booking(theater_id, status, amount)` | `v_inv10_settlement_totals` | `SHA2` owner hash; numeric sums only; excludes `notes` & PII | **High** (after approval) | Flags overpayment / `BASELINE_KNOWN` |
+| **`INV-11`** | Declarative rule + fixtures | Screen layout & seat categories | `screen_layout(theater_id, screen_name, row_count, total_seat_count, layout_json)`, `seat_category(theater_id, screen_name, category)` | `v_inv11_screen_layout_integrity` | Zero PII (pure theater config) | **High** (after approval) | `PASSED` or `FAILED` |
+
+---
+
+## 3. Approval & Instant Rollback Procedure
+
+- **Explicit Approval Required:** Zero `CREATE DATABASE`, `CREATE VIEW`, `CREATE USER`, or `GRANT` statements executed.
+- **Account Isolation:** Dedicated `aura_ops_ro` user receives `SELECT ON aura_ops_ro_views.*` only (generated 32-char CSPRNG password saved locally in `.env` — never in Git or chat). `aura_ops_app` remains at **zero `cinebook_*` grants**.
+- **Instant Rollback:**
   ```sql
   REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'aura_ops_ro'@'%';
   DROP USER IF EXISTS 'aura_ops_ro'@'%';
-  -- Drop each v_inv* view created above
+  DROP DATABASE IF EXISTS aura_ops_ro_views;
   ```

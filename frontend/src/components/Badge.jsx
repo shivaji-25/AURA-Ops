@@ -45,7 +45,7 @@ const TONE_MAP = {
   SUPPORTING: 'badge-green',
   CONTRADICTING: 'badge-amber',
   MISSING: 'badge-muted',
-  UNKNOWN: 'badge-amber',
+  UNKNOWN: 'badge-muted',
   NEUTRAL: 'badge-muted',
   LIKELIHOOD_UNAVAILABLE: 'badge-muted',
   LOW: 'badge-blue',

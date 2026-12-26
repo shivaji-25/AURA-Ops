@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import threading
 import uuid
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
@@ -24,6 +25,10 @@ from ..invariants import (
 )
 from ..models import Anomaly, BehavioralInvariant, EvidenceReference, Incident, InvariantEvaluation, Service
 from .audit_service import AuditService
+
+
+_eval_inflight_lock = threading.Lock()
+_eval_inflight_codes: set[str] = set()
 
 
 class InvariantService:
@@ -119,6 +124,26 @@ class InvariantService:
         inv = self.registry.get(invariant_code)
         if inv is None:
             raise HTTPException(status_code=404, detail=f"Invariant '{invariant_code}' not found.")
+
+        with _eval_inflight_lock:
+            if invariant_code in _eval_inflight_codes:
+                raise HTTPException(status_code=409, detail=f"Evaluation for '{invariant_code}' is already in progress.")
+            _eval_inflight_codes.add(invariant_code)
+        try:
+            return self._evaluate_one_locked(inv, observation=observation, principal=principal, trigger_source=trigger_source)
+        finally:
+            with _eval_inflight_lock:
+                _eval_inflight_codes.discard(invariant_code)
+
+    def _evaluate_one_locked(
+        self,
+        inv: Any,
+        *,
+        observation: BusinessObservation | None = None,
+        principal: Principal | None = None,
+        trigger_source: str = "MANUAL",
+    ) -> InvariantEvaluation:
+        invariant_code = inv.invariant_code
 
         self.sync_registry()
         inv_row = (
@@ -302,11 +327,27 @@ class InvariantService:
             .group_by(InvariantEvaluation.status)
             .all()
         )
+        # Latest status per registered invariant for honest live conclusive coverage
+        latest_statuses: dict[str, str] = {}
+        rows = (
+            self.db.query(InvariantEvaluation)
+            .order_by(desc(InvariantEvaluation.evaluated_at), desc(InvariantEvaluation.evaluation_id))
+            .limit(100)
+            .all()
+        )
+        for r in rows:
+            if r.invariant_code not in latest_statuses:
+                latest_statuses[r.invariant_code] = r.status
+        conclusive = sum(1 for st in latest_statuses.values() if st in ("PASSED", "FAILED"))
+        ro_enabled = bool(getattr(self.collector, "db_evidence", None) and self.collector.db_evidence.is_enabled)
         return {
             "total_registered": len(defs),
             "live_executable": sum(1 for d in defs if d.availability == EvidenceAvailability.LIVE_API_EXECUTABLE),
             "partial_live_api": sum(1 for d in defs if d.availability == EvidenceAvailability.PARTIAL_LIVE_API),
             "requires_ro_db_approval": sum(1 for d in defs if d.availability == EvidenceAvailability.REQUIRES_RO_DB_APPROVAL),
+            "ro_evidence_enabled": ro_enabled,
+            "live_conclusive_count": conclusive,
+            "conclusive_coverage_pct": round((conclusive / len(defs)) * 100.0, 2) if defs else 0.0,
             "total_evaluations": sum(counts.values()),
             "passed": counts.get(EvaluationStatus.PASSED.value, 0),
             "failed": counts.get(EvaluationStatus.FAILED.value, 0),
@@ -318,6 +359,9 @@ class InvariantService:
         self,
         *,
         status: str | None = None,
+        invariant_code: str | None = None,
+        source_type: str | None = None,
+        severity: str | None = None,
         service_id: int | None = None,
         incident_id: int | None = None,
         limit: int = 50,
@@ -325,6 +369,12 @@ class InvariantService:
         q = self.db.query(InvariantEvaluation)
         if status:
             q = q.filter(InvariantEvaluation.status == status)
+        if invariant_code:
+            q = q.filter(InvariantEvaluation.invariant_code == invariant_code)
+        if source_type:
+            q = q.filter(InvariantEvaluation.source_type == source_type)
+        if severity:
+            q = q.filter(InvariantEvaluation.severity == severity)
         if service_id is not None:
             q = q.filter(InvariantEvaluation.service_id == service_id)
         if incident_id is not None:

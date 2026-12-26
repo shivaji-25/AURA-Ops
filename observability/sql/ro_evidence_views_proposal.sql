@@ -39,6 +39,17 @@ LEFT JOIN (
     GROUP BY showtime_id, seat_no
 ) sl ON sl.showtime_id = b.showtime_id AND sl.seat_no = b.seat_no;
 
+-- INV-01b: Orphan seat locks with zero matching booking row
+CREATE OR REPLACE SQL SECURITY DEFINER VIEW aura_ops_ro_views.v_inv01_orphan_seat_locks AS
+SELECT
+    sl.showtime_id,
+    sl.seat_no,
+    1 AS is_orphan_lock
+FROM cinebook_booking.seat_lock sl
+LEFT JOIN cinebook_booking.booking b
+  ON b.showtime_id = sl.showtime_id AND b.seat_no = sl.seat_no
+WHERE b.booking_id IS NULL;
+
 -- INV-02: Booking group consistency & booking_ref format (hashed group key, NO PII)
 CREATE OR REPLACE SQL SECURITY DEFINER VIEW aura_ops_ro_views.v_inv02_booking_group_consistency AS
 SELECT
@@ -93,26 +104,25 @@ SELECT
 FROM cinebook_booking.booking b
 WHERE b.status = 'CANCELLED';
 
--- INV-07: Inactive theater owners (hashed ID only; ZERO email/password_hash/phone/name/otp)
+-- INV-07: Inactive theater owners (hashed ID only; cast BIT(1) to unsigned; ZERO PII/auth secrets)
 CREATE OR REPLACE SQL SECURITY DEFINER VIEW aura_ops_ro_views.v_inv07_inactive_owner_ids AS
 SELECT
     SHA2(CONCAT(t.owner_id, ':aura-inv07'), 256) AS owner_hash,
-    t.is_active
+    CAST(t.is_active AS UNSIGNED) AS is_active
 FROM cinebook_auth.theater_owner t;
 
--- INV-08: Full showtime interval overlap source (joins showtime + movie.duration)
+-- INV-08: Showtime interval source (`movie.duration` is VARCHAR(20) — parse safely in Python, never coerce!)
 CREATE OR REPLACE SQL SECURITY DEFINER VIEW aura_ops_ro_views.v_inv08_showtime_intervals AS
 SELECT
     m.theater_id,
     s.screen,
     s.show_date,
     s.show_time,
-    m.duration AS duration_minutes,
-    TIMESTAMP(s.show_date, s.show_time) AS start_dt,
-    TIMESTAMPADD(MINUTE, COALESCE(m.duration, 0), TIMESTAMP(s.show_date, s.show_time)) AS end_dt
+    m.duration AS duration_raw,
+    TIMESTAMP(s.show_date, s.show_time) AS start_dt
 FROM cinebook_catalog.showtime s
 JOIN cinebook_catalog.movie m ON m.movie_id = s.movie_id
-WHERE m.is_active = 1;
+WHERE m.is_active = b'1';
 
 -- INV-09: Review uniqueness & rating bounds (NO cust_id, cust_name, or review_text!)
 CREATE OR REPLACE SQL SECURITY DEFINER VIEW aura_ops_ro_views.v_inv09_review_integrity AS
@@ -124,15 +134,21 @@ SELECT
     ) dup) AS duplicate_booking_reviews
 FROM cinebook_booking.review;
 
--- INV-10: Settlement totals vs commission config (table is `settlement`, NO notes/owner PII)
+-- INV-10: Settlement totals vs computed owner share (table is `settlement`; NO notes/owner PII)
+-- Uses scalar subquery so empty `commission_config` never drops settlement rows.
 CREATE OR REPLACE SQL SECURITY DEFINER VIEW aura_ops_ro_views.v_inv10_settlement_totals AS
 SELECT
     SHA2(CONCAT(s.owner_id, ':aura-inv10'), 256) AS owner_hash,
     SUM(CASE WHEN s.status = 'PAID' THEN s.amount ELSE 0 END) AS total_paid,
     COUNT(*) AS settlement_count,
-    MAX(c.commission_pct) AS commission_pct
+    (SELECT MAX(commission_pct) FROM cinebook_admin.commission_config) AS commission_pct,
+    COALESCE((
+        SELECT SUM(b.amount)
+        FROM cinebook_booking.booking b
+        JOIN cinebook_catalog.theater t ON t.theater_id = b.theater_id
+        WHERE t.owner_id = s.owner_id AND b.status IN ('CONFIRMED', 'WATCHED')
+    ), 0) AS gross_booking_sales
 FROM cinebook_admin.settlement s
-CROSS JOIN cinebook_admin.commission_config c
 GROUP BY s.owner_id;
 
 -- INV-11: Screen layout metadata vs declared seat count & seat categories (pure config, zero PII)
