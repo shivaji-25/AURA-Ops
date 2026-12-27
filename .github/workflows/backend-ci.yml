@@ -51,6 +51,6 @@ jobs:
         run: python -m compileall -q backend/app
 
       - name: Run database-independent unit tests
-        run: pytest tests/unit/ -v
+        run: python -m pytest tests/unit/ -v
         # Note: Live integration & observability E2E tests (tests/integration/, tests/observability/)
         # require the local Docker MyCineBook + observability stack and are documented in docs/CI_CD.md.
