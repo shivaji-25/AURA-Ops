@@ -6,6 +6,7 @@ from functools import lru_cache
 from sqlalchemy import Engine, create_engine, event, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from ..core.config import get_settings
 
@@ -37,12 +38,14 @@ def _attach_audit_lock_cleanup(engine: Engine) -> None:
 def _build_engine(database_url: str) -> Engine:
     settings = get_settings()
     if database_url.startswith("sqlite"):
-        return create_engine(
-            database_url,
-            connect_args={"check_same_thread": False},
-            echo=settings.db_echo,
-            future=True,
-        )
+        kwargs: dict = {
+            "connect_args": {"check_same_thread": False},
+            "echo": settings.db_echo,
+            "future": True,
+        }
+        if database_url in ("sqlite://", "sqlite:///:memory:"):
+            kwargs["poolclass"] = StaticPool
+        return create_engine(database_url, **kwargs)
     engine = create_engine(
         database_url,
         pool_size=settings.db_pool_size,

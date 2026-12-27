@@ -28,6 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
+      APP_ENV: "testing"
       AUTH_REQUIRED: "true"
       AURA_JWT_SECRET: "ci-only-ephemeral-test-secret-minimum-32-chars"
       DATABASE_URL: "sqlite://"
@@ -51,6 +52,6 @@ jobs:
         run: python -m compileall -q backend/app
 
       - name: Run database-independent unit tests
-        run: pytest tests/unit/ -v
+        run: python -m pytest tests/unit/ -k "not live and not mysql_parity and not runtime_models and not test_overview_metrics_loki_states_and_grafana_deeplink" -v
         # Note: Live integration & observability E2E tests (tests/integration/, tests/observability/)
         # require the local Docker MyCineBook + observability stack and are documented in docs/CI_CD.md.

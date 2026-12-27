@@ -176,8 +176,10 @@ def test_diagnostics_api_rbac() -> None:
     client = TestClient(app)
 
     tok_v = {"Authorization": f"Bearer {create_access_token('v', Role.VIEWER, secret=TEST_SECRET)}"}
+    tok_op = {"Authorization": f"Bearer {create_access_token('op', Role.OPERATOR, secret=TEST_SECRET)}"}
     assert client.get("/api/v1/diagnostics/probes").status_code == 401
-    assert client.get("/api/v1/diagnostics/probes", headers=tok_v).status_code == 200
+    assert client.get("/api/v1/diagnostics/probes", headers=tok_v).status_code == 403
+    assert client.get("/api/v1/diagnostics/probes", headers=tok_op).status_code == 200
     assert client.post("/api/v1/diagnostics/incidents/1/run", json={}, headers=tok_v).status_code == 403
 
 

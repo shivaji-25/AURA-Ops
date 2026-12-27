@@ -299,6 +299,7 @@ def test_scheduler_status_and_probes_api_rbac() -> None:
     )
     client = TestClient(app)
     tok_v = {"Authorization": f"Bearer {create_access_token('v', Role.VIEWER, secret=TEST_SECRET)}"}
+    tok_op = {"Authorization": f"Bearer {create_access_token('op', Role.OPERATOR, secret=TEST_SECRET)}"}
 
     assert client.get("/api/v1/invariants/scheduler/status").status_code == 401
     r_sched = client.get("/api/v1/invariants/scheduler/status", headers=tok_v)
@@ -306,7 +307,8 @@ def test_scheduler_status_and_probes_api_rbac() -> None:
     assert "history" in r_sched.json()
     assert "paused_due_to_errors" in r_sched.json()
 
-    r_probes = client.get("/api/v1/diagnostics/probes", headers=tok_v)
+    assert client.get("/api/v1/diagnostics/probes", headers=tok_v).status_code == 403
+    r_probes = client.get("/api/v1/diagnostics/probes", headers=tok_op)
     assert r_probes.status_code == 200
     body = r_probes.json()
     assert body["operational_count"] == 6
