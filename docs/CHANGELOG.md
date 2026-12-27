@@ -4,6 +4,294 @@ All notable engineering milestones across Phases 0–12C are recorded here.
 
 ---
 
+## [0.13.0] — 2026-12-27 (Core Intelligent Incident Detection, Notification, Decision, Recovery Simulation & Verification Workflow)
+
+### Added & Connected
+- **Notification persistence & additive migration ([notification.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/models/notification.py), [0009_phase13_notifications.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/migrations/versions/0009_phase13_notifications.py)):** `incident_notifications` (unique `dedup_key`, unread/severity/retry indexes) + `notification_deliveries` (`SELECT, INSERT` grant note). Tested via SQLite `upgrade()`/`downgrade()`; **NOT applied to live MySQL `aura_ops` without approval**.
+- **Separate impact-severity vs recovery-risk policy ([severity_policy.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/services/severity_policy.py)):** `classify_incident_severity()` enforces `CRITICAL` floors for MySQL down, multi-service outage, duplicate booking (`INV-01`/`INV-02`), and payment failures; `HIGH` floors for gateway/booking/auth down; `MEDIUM` for CPU/slow-query/latency symptoms.
+- **Centralized notification engine ([notification_service.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/services/notification_service.py)):** Deduplicated `IN_APP` alerts, `DisabledEmailTransport` (default, zero external sends) + `LocalTestEmailTransport` (isolated tests), bounded exponential backoff retries, unacknowledged `CRITICAL` escalation SLA, acknowledgment without closing incidents, and transaction-safe `sa_inspect(self.db.connection())` `MIGRATION_PENDING` fallback.
+- **End-to-end coordinator ([incident_workflow_service.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/services/incident_workflow_service.py)):** Reuses `RcaService`, `DiagnosticsService`, `RemediationService`, and `AuditService`; emits immediate `HIGH`/`CRITICAL`/`BEHAVIORAL_ALERT` **before** RCA completes; enforces emergency kill-switch, standing approval, risk/severity/evidence/target floors, and strict `SIMULATION_ONLY` (`resolves_real_incident=False`).
+- **Typed REST APIs (`104 → 113` ops) & hooks ([notifications.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/api/routes/notifications.py), [remediation.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/api/routes/remediation.py), [realtime_health_monitor.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/services/realtime_health_monitor.py), [remediation_service.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/services/remediation_service.py), [main.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/main.py), [deps.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/api/deps.py), [config.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/core/config.py)):** `/api/v1/notifications{,/summary,/{id}/acknowledge,/retry-pending,/escalate-critical}`, `/api/v1/workflow/automation/{status,toggle}`, `/api/v1/workflow/incidents/{id}/orchestrate`, and `/api/v1/approvals/{id}/request-investigation`; immediate outage, recovery, and failed-verification escalation alerts.
+- **React top-bar alert bell ([NotificationBell.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/components/NotificationBell.jsx), [App.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/App.jsx), [api.js](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/services/api.js)):** Unread count badge, critical indicator, pending approvals link, acknowledge action, direct navigation to incident, honest `MIGRATION_PENDING` notice, `15s` polling.
+- **10-scenario isolated E2E suite ([test_core_recovery_workflow_e2e.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/tests/integration/test_core_recovery_workflow_e2e.py)).**
+
+### Verified (Separate Runs)
+- `task-2201` (`test_core_recovery_workflow_e2e.py`): **`9 passed, 0 failed, 1 warning` (`161.09s`)**.
+- `task-2188` (full `153`-test suite prior to `test_scenario_02` fixture update): **`152 passed, 1 failed, 1 warning` (`423.42s`)**, **`SECURITY_HYGIENE_OK` (`462` files)**, `pip check` clean.
+- `task-2153` (frontend): **`19/19` Vitest (`49.56s`)** + **`vite build` `2,897` modules (`917.87 kB`, `19.93s`)**.
+- Live check (`task-2187`): `OPENAPI_OPS=113`, `OVERVIEW=HEALTHY`, `NOTIF_SUMMARY=MIGRATION_PENDING`, `AUTO_STATUS=SIMULATION_ONLY / false`, `avg_cycle_ms=20.09 ms`, `incidents=92`, `anomalies=75`, `recent_verified_count=189` (`0` new forks).
+
+---
+
+## [0.12.32] — 2026-12-27 (11-Task Stabilization: Docs Recovery, Overview CRITICAL Root Cause, Probe Pooling, Compose Caps & Zero Test Leaks)
+
+### Fixed & Added
+- **Recovered `docs/` & `README.md` from Windows Recycle Bin (COPY only, zero overwrites):** Restored `125` files from `$RZ8NBBQ` plus `docs/ACTIVE_OBSERVABILITY.md`, `docs/ABLATION_STUDY.md`, and `README.md` (`128` files now in `docs/`, preserving `FINAL_BACKEND_VERIFICATION_REPORT.md` and all uncommitted doc edits).
+- **Root-caused & fixed `System Overview CRITICAL` ([overview_service.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/services/overview_service.py), [responses.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/schemas/responses.py), [services.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/api/routes/services.py), [realtime_health_monitor.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/services/realtime_health_monitor.py), [MonitoringPages.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/pages/MonitoringPages.jsx)):** Audit showed `18/18` open `CRITICAL` `AUTO_DETECTED` rows originated from unisolated `phase5-inttest` (`0` from `health-monitor`), while `api-gateway` had `70` `4xx` vs `1` `504`. Separated `%-inttest` actors into `active_test_artifacts` / `active_critical_test_artifacts`, added `overall_health_reason` (yielding **`HEALTHY`** & `0 == 0 == 0` 3-way parity with all `92` DB rows preserved), and added `http_server_error_rate` (`5xx`-only) to [prometheus.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/adapters/prometheus.py).
+- **Isolated [test_phase5_integration.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/tests/integration/test_phase5_integration.py)** via `_isolated_db.py` (keeps live CineBook HTTP + Prometheus read-only checks). Confirmed `0` leaked `incidents` (`92→92`) and `0` leaked `anomalies` (`75→75`) across full `task-2068` run.
+- **Fixed `RealtimeHealthMonitor` HTTPX client churn & added `.close()` cleanup ([realtime_health_monitor.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/services/realtime_health_monitor.py), [prometheus.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/adapters/prometheus.py), [main.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/main.py)):** Persistent pooled `httpx.Client` (`keepalive_expiry=30.0`) cut `avg_cycle_ms` **`1,138.06 → 23.74 ms` (`47.9×`)**, dependency probes **`919–1,018 ms → 9.2–13.2 ms`**, backend **`1,043.6 MB WS / 1,739.1 MB PM → 278.0 MB WS / 953.2 MB PM`**, and idle host free RAM **`0.43 GB → 0.83 GB`**.
+- **Validated conservative `mem_limit` caps** in [observability/compose.observability.yml](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/observability/compose.observability.yml) (`tempo` raised to `512m` after measuring `385.1 MiB` live) and [docker-compose.cinebook.override.yml](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/docker-compose.cinebook.override.yml) (`OBS_COMPOSE_FINAL=0`, `CINEBOOK_COMPOSE=0`; containers not restarted unnecessarily).
+
+### Verified
+- Full single-execution Python suite (`task-2068`): **`144 passed, 0 failed, 0 skipped, 1 upstream warning` (`318.29s` / `0:05:18`, exit `0`)**.
+- Frontend (`task-2055`): **`19 passed (19)` Vitest (`58.76s`)** + **`vite build` `2,896` modules (`911.79 kB`, `27.69s`)**.
+- Security & deps (`task-2068`): **`SECURITY_HYGIENE_OK` (`462` tracked files, `0` secret matches)**; `pip check`: **`No broken requirements found.`**
+- Audit chain (`task-2068` post-check): `intact=False` (`11` preserved historical forks `<=980`, `hash_corruption_count=0`), **`recent_chain_intact_since_last_fork=True`**, **`recent_verified_count=169`**.
+- CineBook exact table counts: `admin=1`, `customer=1`, `12` business tables=`0` (no fake rows inserted); `9` remediation actions, all `SIMULATION_ONLY`; `DevToolsActivePort` still absent (`BLOCKED`).
+
+---
+
+## [0.12.30] — 2026-12-26 (Critical Backend Repairs: Audit Locking, Revocation Fail-Closed, Active Incident Parity & 22 Write Tests)
+
+### Fixed & Added
+- **Root-caused & prevented future `audit_events` hash-chain forks ([connection.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/database/connection.py), [audit_repo.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/repositories/audit_repo.py), [audit_service.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/services/audit_service.py)):** Forensic check across `995` historical rows proved `0` hash corruptions and `11` `prev_hash` forks (`[548, 679, 693, 709, 868, 869, 882, 898, 953, 966, 980]`) caused by releasing MySQL `GET_LOCK` before caller `commit()`, ignoring `GET_LOCK` return value, and reading under `REPEATABLE-READ` MVCC. Now holds `GET_LOCK('aura_ops_audit_chain', 10)` across the caller transaction (checked `== 1`), releases via engine `checkin` listener on `raw._connection_record`, and uses `FOR SHARE` (`with_for_update(read=True)`, verified permitted on `aura_ops_app` `SELECT, INSERT`-only grant). All historical rows `1..997` preserved untouched.
+- **Hardened `revoked_tokens` fallback ([security.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/core/security.py)):** Missing-table fail-open restricted strictly to `app_env == "testing"` SQLite fixtures; `development` and `production` always fail closed (`503`).
+- **Fixed 3-way `active_incidents` parity & exporter-less explanation ([services.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/api/routes/services.py), [realtime_health_monitor.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/services/realtime_health_monitor.py)):** Aligned to `_OPEN_INCIDENT_STATUSES` excluding `_EXCLUDED_TEST_SOURCES` (`MANUAL_TEST`, `SIMULATED`, `FIXTURE`), yielding exact live parity (`23 == 23 == 23`). Added explicit cross-reference to `/api/v1/services/health/live` for `frontend` & `mysql-db` on Prometheus-only `/services/health/summary`.
+- **Added [test_all_write_endpoints_isolated.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/tests/unit/test_all_write_endpoints_isolated.py) & expanded [test_backend_hardening.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/tests/unit/test_backend_hardening.py):** Covers all **`18 POST` + `4 PATCH` (`22/22`) write endpoints** in isolated SQLite + `DetectionScheduler` + `InvariantScheduler` + testing/dev/prod revocation tests.
+
+### Verified
+- Live 2-connection MySQL lock proof (`task-1714`, 0 rows written): `LOCK_HELD_FLAG_ON_REC=True`, `DURING_TX IS_FREE_LOCK=0` (`cid1=1727`, `cid2=1728`), `AFTER_COMMIT IS_FREE_LOCK=1`, `AFTER_ROLLBACK IS_FREE_LOCK=1`.
+- Post-fix audit fork proof across concurrent `pytest` + live uvicorn (`task-1753`): **`NEW_FORKS_GT_997 = 0` across `52` new rows (`total=1,049`, `HASH_CORRUPTIONS=0`)**.
+- Live 3-way parity: `OVERVIEW_ACTIVE_OPERATIONAL = 23 == HEALTH_SUMMARY_SUM_ACTIVE_INCIDENTS = 23 == HEALTH_LIVE_SUM_ACTIVE_INCIDENTS = 23`.
+- Isolated write suite (`task-1746`): **`2 passed, 1 warning`** (`13.65s`).
+- Full suite (`task-1753`, `144` items): **`138 passed, 6 failed, 1 warning`** (`285.05s`; `5` pre-existing `audit_events` forks `<=997`, `1` `test_phase4_integration.py:72` live `RealtimeHealthMonitor` `UP` vs `UNKNOWN` race).
+- Security hygiene: **`SECURITY_HYGIENE_OK`** (`462` tracked files, `0` secret matches).
+
+---
+
+## [0.12.29] — 2026-12-26 (Master Backend & REST API Hardening Audit)
+
+### Fixed & Added
+- **Standardized `404`/`405` error envelopes ([errors.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/core/errors.py)):** Registered `starlette.exceptions.HTTPException` (covering router-level `404` & `405` as well as `fastapi.HTTPException`), added `405: METHOD_NOT_ALLOWED` and `504: GATEWAY_TIMEOUT`, preserved headers (`Allow`, `WWW-Authenticate`).
+- **Token-revocation store fail-closed ([security.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/core/security.py)):** `_is_token_revoked()` now fails open **only** when `revoked_tokens` table is missing (`no such table` / MySQL `1146`), and raises `503` on any other DB error.
+- **Admin self-demotion safeguard ([users.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/api/routes/users.py)):** Prevents an `ADMIN` from removing their own `ADMIN` role (`400`).
+- **Added [test_backend_hardening.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/tests/unit/test_backend_hardening.py) and [BACKEND_COMPLETE_AUDIT.md](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/docs/BACKEND_COMPLETE_AUDIT.md).**
+
+### Verified
+- `pip check`: `No broken requirements found.` (`146` files / `22,197` lines, `0` TODOs / `NotImplementedError` / bare `except:` / `async def` routes, `DUPLICATE_OP_IDS={}`).
+- Live backend (`task-1639` / `task-1646`): **`82/82` GET endpoints `200`** (`0` failures), standardized `404`/`405`/`401`/`403`/`422` envelopes, public routes `/` `307`, `/favicon.ico` `204`, `/docs` `200`, `/redoc` `200`, `/openapi.json` `200`.
+- Tests (separate runs): `task-1636` `20 passed, 1 failed` (`StaticPool` fix in new test); `task-1645` `test_backend_hardening.py` **`3 passed, 1 warning`** (`9.69s`) + **`SECURITY_HYGIENE_OK`**.
+
+---
+
+## [0.12.28] — 2026-12-26 (Complete 13-Module Real-Data Integration Audit & Fixes)
+
+### Fixed & Added
+- **Excluded `/actuator.*` monitoring scrapes from HTTP metrics ([prometheus.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/adapters/prometheus.py), [cinebook-observability.json](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/observability/grafana/dashboards/cinebook-observability.json)):** Added `uri!~"/actuator.*"` to all `7` `PrometheusAdapter` HTTP templates and Grafana panels `5`, `6`, `7`. Live `api-gateway` count corrected from `3,112` (incl. `3,054` scrapes) to `61` real requests; stopped `49.8 ms` scrape-understated P95 distortion.
+- **Filtered `/actuator` scrape noise from Tempo trace search ([tempo.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/adapters/tempo.py)):** `TempoAdapter.search_traces()` now appends TraceQL `name !~ ".*actuator.*"` by default (`exclude_actuator=True`), surfacing `5/5` real `api-gateway -> catalog-service` traces instead of `20/20` Actuator traces.
+- **Fixed `BusinessEvidenceCollector._infra_status()` ([evidence_collector.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/invariants/evidence_collector.py)):** Replaced broken `query_metric(...)` call (silently caught to `"UNKNOWN"`) with `query_instant(service_name, "service_up")` checking `data_quality_status == "VALID"` and `metric_value`.
+- **Clarified empty RO DB view explanations ([invariant_engine.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/invariants/invariant_engine.py)):** Distinguishes `#empty` approved views from `blocked://` unapproved views.
+- **Added [test_real_data_fixes.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/tests/unit/test_real_data_fixes.py) and [COMPLETE_REAL_DATA_INTEGRATION_REPORT.md](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/docs/COMPLETE_REAL_DATA_INTEGRATION_REPORT.md).**
+
+### Verified
+- Live environment: `15/15` Docker containers UP (`~43.7%` steady-state CPU vs `1132.84%` cold-boot spike; `~3.63 GiB / 7.755 GiB` RAM), `8/8` Prometheus targets UP, `11/11` `aura_ops_ro_views` live (`aura_ops_ro` `SELECT`-only; `10` views `0` rows + `v_inv09` `total_reviews=0`), `0` runtime mocks, `79/79` `api.js` paths matched (`0` unmatched).
+- Targeted tests (`task-1552`): **`12 passed, 1 warning`** (`15.80s`).
+- Full pytest (`task-1564`): **`133 passed, 6 failed, 1 warning`** (`393.69s`; all `6/6` failures solely pre-existing `audit_events` chain fork `first_broken_id=548`, `checked_count=992`).
+- Frontend (`task-1577`): **`19 passed (19)` Vitest (`51.26s`)** + **`vite build` (`2,896` modules, `911.72 kB`, `31.42s`, `TEST_EXIT=0 BUILD_EXIT=0`)**.
+- Security hygiene: **`SECURITY_HYGIENE_OK`** (`462` tracked files, `0` secret matches).
+
+---
+
+## [0.12.27] — 2026-12-26 (FastAPI Swagger & Strongly Typed Pydantic Response Schemas — Phases 1 & 2)
+
+### Fixed & Added
+- **Identified exact reported endpoint (`limit` default `8`, min `1`, max `25`):** **`GET /api/v1/overview/activity`** — previously returned `dict[str, Any]`, causing Swagger to display `{"additionalProp1": {}}`.
+- **Created [responses.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/schemas/responses.py) (`653` lines, `57` Pydantic v2 models):** Phase 1 (`17` models) + Phase 2 (`26` route response models + nested DTOs) covering summary, live health, telemetry, incident, anomaly, detection, RCA, diagnostics, evidence, invariant, remediation, approval, verification, auth, and audit payloads.
+- **Attached `response_model=...` across all 14 route modules:** `overview.py`, `health.py`, `auth.py`, `audit.py`, `remediation.py`, `telemetry.py`, `services.py`, `incidents.py`, `anomalies.py`, `evidence.py`, `rca.py`, `invariants.py`, `diagnostics.py`, plus `response_class=PlainTextResponse` on all `5` CSV export routes (`/incidents/export`, `/anomalies/export`, `/evidence/export`, `/audit/export`, `/rca/analyses/{analysis_id}/export`). Fixed 5 Pydantic field-type mismatches caught in live testing (`LiveHealthSnapshotResponse`, `SingleServiceHealthResponse`, `ServiceFullDetailsResponse`, `IncidentTelemetryResponse`, `AnomalyDetailsResponse`). Zero database migrations, zero frontend contract breaks.
+- **Added [test_swagger_response_schemas.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/tests/unit/test_swagger_response_schemas.py) and [SWAGGER_API_AUDIT.md](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/docs/SWAGGER_API_AUDIT.md).**
+
+### Verified
+- OpenAPI audit (live restarted backend `:8000`): generic JSON response schemas reduced **`50` → `1`** across **`104` operations** (`82 GET`, `18 POST`, `4 PATCH`). Sole remaining dynamic JSON response is `GET /api/v1/telemetry/metric-templates` (`dict[str, list[dict[str, str]]]`).
+- Live HTTP verification (`task-1418` + supplemental checks): **`82/82` GET endpoints returned `200`** (`77/77` sweep + `/health`, `/health/live`, `/api/v1/users`, `/api/v1/audit/verify-chain`, `/api/v1/auth/me`); `/ -> 307 /docs`, `/favicon.ico -> 204`, `/docs -> 200`, `/redoc -> 200`, `/openapi.json -> 200`, unknown route `-> 404`; `/api/v1/overview/activity` `limit=1/8/25 -> 200`, `0/26/abc -> 422`, unauth `-> 401`; RBAC `/users` & `/audit/verify-chain` `VIEWER -> 403 / ADMIN -> 200`; `4/4` list CSV exports verified `200 text/csv; charset=utf-8` (and `/rca/analyses/1/export?format=csv` unauth `-> 401`).
+- Backend pytest: `task-1419` `test_swagger_response_schemas.py` **`2 passed, 1 warning`** (`26.52s`); prior pre-Phase-2 `task-1337` **`12 passed, 1 warning`** (`39.87s`).
+- Security hygiene: **`SECURITY_HYGIENE_OK`** (`462` tracked files, `0` secret matches).
+- Interactive Chrome DevTools visual check of `/docs`: **`BLOCKED`** (`DevToolsActivePort` missing in Chrome profile).
+
+---
+
+## [0.12.26] — 2026-12-26 (Module 12 — Audit History Simplification & 5-Section Live View)
+
+### Added & Changed
+- **Extended [audit.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/api/routes/audit.py) (read-only):** Added `GET /api/v1/audit/summary` (full-dataset SQL counts), `GET /api/v1/audit/export` (formula-safe UTF-8 CSV, bounded `limit<=1000`, zero hashes/secrets), and expanded server-side filters (`entity_type`, `outcome`, `actor_kind`, `q`, `start_utc`, `end_utc`, `sort_dir`) on `GET /api/v1/audit`.
+- **Created [AuditHistoryPage.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/pages/AuditHistoryPage.jsx) (exact 5 sections):** Header (search, time range `1h/24h/7d/30d/custom`, module/result filters, `Refresh`, `Export CSV`), **5 clickable KPI cards** (`Total`, `Successful`, `Failed`, `System`, `User` across full filtered dataset), compact **Audit Integrity Status** bar (manual ADMIN-only `Verify Integrity` reading `intact`/`checked_count`/`first_broken_id` honestly), **Activity History table** (human-readable activity labels, deterministic newest-first order, zero edit/delete/hash clutter), and on-demand **Details side drawer** (sanitized metadata + `View Incident`/`View Evidence`).
+- **Created [useAuditData.js](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/hooks/useAuditData.js) & updated [api.js](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/services/api.js) / [App.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/App.jsx):** Lightweight `15s` polling of list + summary (never auto-scans hash chain), skipped `loadAll()` on `page === 'audit'`, left `UsersPage.jsx` untouched.
+
+### Verified
+- Live MySQL grants: `aura_ops_app` has **`SELECT, INSERT` ONLY** on `audit_events` (zero `UPDATE`/`DELETE`/`DROP`/`ALTER`).
+- Live read-only API smoke test (`task-1249`): `total=920`, `success_count=529`, `failed_count=47`, `system_count=172`, `user_count=748`, `VIEWER -> 403` on `/verify-chain`, `ADMIN -> 200` honestly reporting `{'intact': False, 'checked_count': 920, 'first_broken_id': 548}`, CSV export clean without hashes.
+- Frontend (`task-1250`): **`19 passed (19)` Vitest (`43.20s`)** + **`vite build` (`2,896` modules, `911.72 kB`, `25.02s`, `TEST_EXIT=0 BUILD_EXIT=0`)**.
+- Security hygiene: **`SECURITY_HYGIENE_OK`** (`462` tracked files, `0` secret matches).
+
+---
+
+## [0.12.25] — 2026-12-26 (Module 11 — Recovery Verification Simplification & 6-Section Live View)
+
+### Added & Changed
+- **Added read-only `GET /api/v1/verification/executions` ([remediation.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/api/routes/remediation.py)):** Returns recovery executions joined with their latest `RecoveryVerification` and linked recommendation metadata (`action_code`, `target_service_name`, `risk_level`, `rca_analysis_id`) in a single query (zero N+1, `require_viewer`).
+- **Created [RecoveryVerificationPage.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/pages/RecoveryVerificationPage.jsx) (exact 6 sections):** Header (`SIMULATION_ONLY`, search, service/status filters, `Refresh`), **5 clickable execution-level KPI cards** (`Total Recovery Attempts`, `Verified Success`, `Verified Failure`, `Inconclusive`, `Verification Pending`), full-width **Recovery Verification table** (compact empty state), **Before and After Recovery** comparison (strictly labeled `SIMULATED_VERIFICATION`, never mixes live Prometheus as historical before/after), **Verification Checklist** (never marks missing behavioral checks as passed), and on-demand **Details Side Drawer** (`NO (SIMULATION_ONLY)` incident-resolution notice + `View Incident`, `View Evidence`, `View Recommendation`, `View Audit History`).
+- **Created [useVerificationData.js](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/hooks/useVerificationData.js) & updated [api.js](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/services/api.js) / [App.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/App.jsx):** Single joined request every `15s` (no per-execution polling), skipped `loadAll()` on `page === 'verification'`, left `AuditPage` untouched.
+
+### Verified
+- Live read-only endpoint smoke test (`task-1218`): `UNAUTH_STATUS: 401`, `COUNT: 16`, `SAMPLE_MODE: SIMULATION_ONLY`, `VERIF_STATUS: VERIFIED_SUCCESS`.
+- Live MySQL `aura_ops`: `16` `recovery_executions` (`SIMULATION_ONLY`, `SIMULATED_COMPLETED`, `rollback_outcome='NONE'`), `16` `recovery_verifications` (`VERIFIED_SUCCESS`, `SIMULATED_VERIFICATION`).
+- Frontend (`task-1219`): **`18 passed (18)` Vitest (`43.84s`)** + **`vite build` (`2,895` modules, `896.17 kB`, `24.57s`, `TEST_EXIT=0 BUILD_EXIT=0`)**.
+- Security hygiene: **`SECURITY_HYGIENE_OK`** (`462` tracked files, `0` secret matches).
+
+---
+
+## [0.12.24] — 2026-12-26 (Module 10 — Approval Center Simplification & 5-Section Live View)
+
+### Added & Changed
+- **Created [ApprovalCenterPage.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/pages/ApprovalCenterPage.jsx) (exact 5 sections):** Header (`SIMULATION_ONLY`, pending count pill, search, service/status/risk filters, `Refresh`), **5 clickable KPI cards** (`Total Requests`, `Pending Approval`, `Approved`, `Rejected`, `Expired` across full dataset), **Pending & Filtered Approval Requests table** (remaining validity countdown, zero execution buttons, compact empty state), on-demand **Review Drawer** (enriched with service/action/risk/blast radius, explicit confirmation before approve/reject, required rejection reason, RBAC/SoD/expiry disablement, internal `binding_hash` hidden), and **Recent Approval History** (latest 5 decided + `View All History` toggle).
+- **Created [useApprovalsData.js](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/hooks/useApprovalsData.js) & updated [App.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/App.jsx):** Lightweight `10s` polling of `approvals` + linked `recommendations`, skipped `loadAll()` on `page === 'approvals'`, wired rationale-preserving `approve`/`reject` handlers, and left `VerificationPage`/`AuditPage` untouched.
+
+### Verified
+- Live MySQL `aura_ops.recovery_approvals`: **`17` records** (`17` `APPROVED`, `0` `PENDING`, `0` `EXPIRED_STILL_PENDING`).
+- Frontend (`task-1191`): **`17 passed (17)` Vitest (`29.99s`)** + **`vite build` (`2,893` modules, `881.51 kB`, `29.63s`, `TEST_EXIT=0 BUILD_EXIT=0`)**.
+- Security hygiene: **`SECURITY_HYGIENE_OK`** (`462` tracked files, `0` secret matches).
+
+---
+
+## [0.12.23] — 2026-12-26 (Module 09 — Recommendations Simplification & 6-Section Live View)
+
+### Added & Changed
+- **Created [RecommendationsSimplifiedPage.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/pages/RecommendationsSimplifiedPage.jsx) (exact 6 sections):** Header (`SIMULATION_ONLY`, searchable incident selector, affected service, status badge, `Refresh`, RBAC-guarded `Generate Recommendation`), **5 clickable KPI cards** (`Total`, `Low-Risk`, `Medium-Risk`, `High & Critical Risk`, `Pending Approval` from persisted recommendation records), **Selected Problem Summary** (missing-RCA & insufficient-evidence guidance), **Recommended Solution** (reason, risk, blast radius, reversibility, policy decision, approval requirement), searchable/filterable/paginated **Available Recommendations table** (no `Simulate`/`Approve`/`Reject` controls), and on-demand **Details side drawer** (`View Root Cause`, `View Evidence`, `View Approval Status`).
+- **Created [useRecommendationsData.js](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/hooks/useRecommendationsData.js) & updated [api.js](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/services/api.js) / [App.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/App.jsx):** Added `AbortController` signal support, lightweight `15s` polling of recommendations/approvals (never auto-generates, approves, or simulates), cleared stale incident summaries on switch, and skipped `loadAll()` on `page === 'recommendations'`. Preserved all backend remediation engines and `ApprovalsPage`/`VerificationPage`/`AuditPage` untouched.
+
+### Verified
+- Backend Phase 9 unit tests (`task-1157`): **`5 passed, 1 warning`** (`18.01s`).
+- Live MySQL `aura_ops`: **`17` recommendations** (`LOW`, `RECOMMENDED`, `SIMULATION_ONLY`), **`17` approvals** (`APPROVED`, `0` `PENDING`).
+- Frontend: **`16 passed (16)` Vitest (`25.22s`, `task-1167`, `TEST_EXIT=0`)** + **`vite build` (`2,891` modules, `865.27 kB`, `16.90s`, `BUILD_EXIT=0`, `task-1158`)**.
+- Security hygiene: **`SECURITY_HYGIENE_OK`** (`462` tracked files, `0` secret matches).
+
+---
+
+## [0.12.22] — 2026-12-26 (Module 08 — Behavioral Validation Simplification & 5-Section Live View)
+
+### Added & Changed
+- **Created [BehavioralValidationPage.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/pages/BehavioralValidationPage.jsx) (exact 5 sections):** Header (scheduler status, last validation timestamp, conclusive coverage %, service/status filters, `Refresh`, RBAC-guarded `Run Validation`), **5 clickable KPI cards** (`Total Validation Rules`, `Passed`, `Failed`, `Insufficient Evidence`, `Not Evaluated` from latest evaluation per rule), full-width sortable/searchable **Business Validation table** (`View Details`, individual `Run`), **Recent Business Violations** (latest 5 `FAILED` rows with `source_type` provenance and honest insufficient-evidence note), and on-demand **Validation Details side drawer** (`Run Validation`, `View Evidence`, `View Incident`, `View Root Cause`).
+- **Created [useInvariantsData.js](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/hooks/useInvariantsData.js) & updated [api.js](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/services/api.js) / [App.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/App.jsx):** Added `AbortController` signal support, initial-load definitions/scheduler status, lightweight `15s` polling of summary/evaluations/violations (never auto-evaluates), and skipped `loadAll()` on `page === 'invariants'`.
+- **Removed from Behavioral Validation page only (all backend invariants, RO views, and `RecommendationsPage` preserved untouched):** 3 extra KPI cards (`Live Conclusive Coverage`, `RO DB Views`, `Total Evaluations`), 4 Recharts panels, severity/source dropdown clutter, and inline JSON condition dumps.
+
+### Verified
+- Backend Phase 8 unit tests (`task-1123`): **`6 passed, 1 warning`** (`19.12s`).
+- Live MySQL `aura_ops` latest evaluations (`392` total rows, `11` distinct rules): `INV-06` `PASSED` (`LIVE_API`), `INV-01` `FAILED` (`FIXTURE` from test run), `INV-02/03/04/05/07/10/11` `INSUFFICIENT_EVIDENCE` (`RO_DB_VIEW` missing eligible rows), `INV-08/09` `INSUFFICIENT_EVIDENCE` (`LIVE_API` missing fields).
+- Frontend (`task-1124`): **`15 passed (15)` Vitest (`28.54s`)** + **`vite build` (`2,889` modules, `847.30 kB` JS down from `864.00 kB`, `19.20s`, `TEST_EXIT=0 BUILD_EXIT=0`)**.
+- Security hygiene: **`SECURITY_HYGIENE_OK`** (`462` tracked files, `0` secret matches).
+
+---
+
+## [0.12.21] — 2026-12-26 (Module 07 — Active Diagnostics Simplification & 6-Section Live View)
+
+### Added & Changed
+- **Created [ActiveDiagnosticsPage.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/pages/ActiveDiagnosticsPage.jsx) (exact 6 sections):** Header (searchable incident selector, affected service, status badge, `Refresh`, RBAC-guarded `Run Diagnostics`), **5 KPI cards** (`Selected Incident`, `Affected Service`, `Diagnostic Status`, `Available Checks` = eligible count, `Completed Checks`), **Investigation Summary** (missing-RCA prompt with navigation to RCA), **Available Diagnostic Checks table** (friendly names, `COMPLETED`/`RECOMMENDED`/`AVAILABLE`/`FAILED`/`UNAVAILABLE` with `exclusion_reason`), **Before and After Investigation** (leading candidate, model-based belief provenance, uncertainty change, collapsed-by-default **Research Details**), and **Recent Diagnostic History** (latest 5 executions, previous session loader, on-demand Details side drawer w/ `View Evidence`, `View Updated RCA`, `View Recommendations`).
+- **Created [useDiagnosticsData.js](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/hooks/useDiagnosticsData.js) & wired [App.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/App.jsx) / [api.js](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/services/api.js):** Added `api.diagnosticUncertainty` and `api.diagnosticRun` + abort-signal support; removed `page === 'diagnostics'` from `loadAll()` (eliminating `10+` unrelated API calls and stopping the 30s full-app loop); clears stale data on incident switch; never auto-runs probes. Preserved all backend algorithms (`backend/app/diagnostics/*`) and `InvariantsPage` in `DiagnosisPages.jsx` untouched.
+
+### Verified
+- Backend Phase 7 unit tests (`task-1082`): **`8 passed, 1 warning`** (`29.17s`).
+- Live MySQL `aura_ops` (`task-1084`): **`9` registered probes** (`6` operational + `3` behavioral), **`20` diagnostic sessions**, **`40` probe executions**, **`0` orphaned executions**.
+- Frontend: **`14 passed (14)` Vitest (`25.40s`, `task-1095`, `TEST_EXIT=0`)** + **`vite build` (`2,888` modules, `864.00 kB`, `17.06s`, `BUILD_EXIT=0`, `task-1083`)**.
+- Security hygiene: **`SECURITY_HYGIENE_OK`** (`462` tracked files, `0` secret matches).
+
+---
+
+## [0.12.20] — 2026-12-26 (Module 06 — Evidence Explorer Simplification & 6-Section Live View)
+
+### Changed
+- **Simplified [EvidenceExplorerPage.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/pages/EvidenceExplorerPage.jsx) to exact 6 sections:** Header (incident/service/source/time-range selectors + manual refresh), **5 clickable mutually exclusive KPI cards** (`Total`, `Metric`, `Log`, `Trace`, `Additional` where `Total = Metric + Log + Trace + Additional`), compact **Selected Incident Summary** (with tied-candidate selector and missing requirements kept separate), **5 source tabs** (`All Evidence`, `Metrics`, `Logs`, `Traces`, `Additional Evidence`), full-width searchable/paginated **Evidence table**, and on-demand **Evidence Details side drawer** (metric summary, redacted observation, on-demand trace span tree, `View Incident`, `View Root Cause`, `Open Grafana`).
+- **Backend & Polling ([evidence_repo.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/repositories/evidence_repo.py), [useEvidenceData.js](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/hooks/useEvidenceData.js), [App.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/App.jsx)):** Added `ADDITIONAL` source filter (`source_type NOT IN ('METRIC','LOG','TRACE')`) and `additional_count` in `/evidence/summary`. Dropped `/evidence/timeline` and `/evidence/recovery-verification` background polling (cutting calls from `4` to `2` per `12s` cycle), cleared stale incident summaries on switch, and wired direct incident-drawer navigation from `View Incident`.
+- **Removed from Evidence Explorer page only (zero backend endpoints or sidebar modules deleted):** `Anomalies`/`Behavioral Invariants`/`Diagnostic Probes`/`Recovery Verification`/`Unified Timeline` tabs, 6 analytics charts, CSV export button, duplicate KPI cards, and inline trace/sibling tables outside the drawer.
+
+### Verified
+- Backend Module 06 (`task-1024`): **`3 passed, 1 warning`** (`34.82s`).
+- Frontend (`task-1025`): **`13 passed (13)` Vitest (`42.23s`)** + **`vite build` (`2,886` modules, `845.78 kB` JS down from `858.80 kB`, `22.75s`, `TEST_EXIT=0 BUILD_EXIT=0`)**.
+- Security hygiene: **`SECURITY_HYGIENE_OK`** (`462` tracked files, `0` secret matches).
+
+---
+
+## [0.12.19] — 2026-12-26 (Module 05 — Root-Cause Analysis Simplification & 7-Section Live View)
+
+### Changed
+- **Simplified [RcaDashboardPage.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/pages/RcaDashboardPage.jsx) to exact 7 sections:** Header (searchable incident selector, affected service, status badge, last run, `Run Analysis`, `Refresh`), **5 KPI cards** (`Selected Incident`, `Affected Service`, `Leading Suspected Cause`, `Investigation Status`, `Evidence Collected`), **Investigation Summary** (observed facts, correlated symptoms, missing evidence, remaining uncertainty, `first_abnormal_observed_at` with source label), **Candidate Cause Ranking** (top 5, friendly names, tied ranks preserved, expandable details, `View All Candidates`), **Affected Service Dependency Map** (focused subgraph of incident-relevant nodes with separate health vs suspicion indicators), **Compact Evidence Summary** (top 5 supporting/contradicting, `View All Evidence` passing exact `incident_id`/`analysis_id`/`candidate_id`), and **Investigation Actions** (4 actions + on-demand `Analysis Versions` selector).
+- **Backend & Polling ([rca_service.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/services/rca_service.py), [useRcaData.js](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/hooks/useRcaData.js), [api.js](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/services/api.js), [App.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/App.jsx)):** Added `first_abnormal_observed_at`, `first_abnormal_source`, and `missing_evidence_count` to `get_incident_context_bundle()`. Dropped `/rca/summary` polling (`2 req/10s` → `1 req/20s`), cleared stale RCA context on incident switch, added `api.rcaAnalysis(analysisId)`, and wired `onOpenEvidence` to filter Evidence Explorer by `incident_id`.
+- **Removed from RCA page only (zero backend research algorithms or sidebar modules deleted):** Global 8-KPI block, permanent incident table, raw score bar chart, full 9-node default graph, entropy/IG/Bayesian math table, invariant/recommendation tables, and permanent history/compare tables.
+
+### Verified
+- Frontend (`task-991`): **`13 passed (13)` Vitest (`43.98s`)** + **`vite build` (`2,886` modules, `858.80 kB` JS down from `867.00 kB`, `32.54s`, `TEST_EXIT=0 BUILD_EXIT=0`)**.
+- Security hygiene: **`SECURITY_HYGIENE_OK`** (`462` tracked files, `0` secret matches).
+- Live MySQL `aura_ops`: `services=9`, `incidents=78`, `anomalies=56`, `evidence_references=148`, `rca_analyses=98` (`93` `COMPLETED`, `5` `INSUFFICIENT_EVIDENCE`), `root_cause_candidates=3,689` (`3,385` tied, `0` orphaned), `diagnostic_sessions=19`, `invariant_evaluations=368`.
+
+---
+
+## [0.12.18] — 2026-12-26 (Module 04 — Anomaly Timeline Simplification & 6-Section Live View)
+
+### Changed
+- **Simplified [AnomalyTimelinePage.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/pages/AnomalyTimelinePage.jsx) to exact 6 sections:** Header (live indicator, last updated, auto-refresh toggle, manual refresh, service selector, metric selector, time-range selector `15m/1h/6h/24h/7d/custom`), **5 clickable KPI cards** (`Total Anomalies`, `Critical Anomalies`, `High-Severity Anomalies`, `Affected Services`, `Linked to Incidents`), main interactive **Anomaly Timeline** (`LineChart`, `connectNulls={false}`, clickable `ReferenceDot` markers), **2 supporting charts** (`Anomalies by Service` & `Severity Distribution`), full-width sortable/paginated **Recent Anomaly Events** table (search, service/severity/metric filters, clear filters), and on-demand **Anomaly Details drawer** (metadata, expected vs observed, difference, data quality, related incident, `View Incident`, `View Evidence`, `View Root Cause`).
+- **Polling & Wiring ([useAnomaliesData.js](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/hooks/useAnomaliesData.js), [App.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/App.jsx)):** Tightened polling to `5s` list/analytics and `15s` main timeline chart; dropped `/detection/models` and `/detection/status` polling; wired `onOpenEvidence` to open Evidence Explorer filtered to the related `incident_id`; removed unused `models`/`detStatus`/`onRunDetection`/`onTrainModels`/`onExportCsv` props from `<AnomalyTimelinePage />`.
+- **Removed from Anomaly Timeline page only (zero backend endpoints, detectors, or sidebar modules deleted):** `Run Detection`, `Train Models`, `Export CSV`, model readiness table, scheduler badges, 4 extra charts, and raw logs/traces inside the details drawer.
+
+### Verified
+- Backend Module 04 (`task-929`): **`1 passed, 1 warning`** (`61.23s`).
+- Frontend (`task-930`): **`13 passed (13)` Vitest (`55.02s`)** + **`vite build` (`2,886` modules, `867.00 kB` JS down from `875.03 kB`, `20.57s`, `TEST_EXIT=0 BUILD_EXIT=0`)**.
+- Security hygiene (`task-931`): **`SECURITY_HYGIENE_OK`** (`462` tracked files, `0` secret matches).
+
+---
+
+## [0.12.17] — 2026-12-26 (Module 03 — Incident Monitoring Simplification & 5-Section Live View)
+
+### Changed
+- **Simplified [IncidentMonitoringPage.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/pages/IncidentMonitoringPage.jsx) to exact 5 sections:** Header (live indicator, last updated, auto-refresh toggle, manual refresh, search, date range `15m/1h/24h/7d/custom`), **5 clickable KPI cards** (`Total`, `Open`, `Critical`, `Investigating`, `Resolved`), **2 charts** (`Incident Trend` & `Severity Distribution`), full-width sortable/paginated **Live Incident table**, and on-demand **Incident Details drawer** (persisted activity timeline, RBAC `Acknowledge` / `Investigate` / `Resolve Incident`, `View Root Cause`, `View Evidence` passing exact `incident_id`).
+- **Removed from Incident Monitoring page only (zero backend routes or sidebar modules deleted):** `MTTR` KPI card, 4 extra charts (`Incidents by Service`, `Open vs Resolved`, `Incident Source`, `Resolution Duration Trend`), 13-tab investigation panel (metrics, raw logs, traces, evidence table, RCA candidates, diagnostics, invariants, recommendations, verification, audit), and CSV/telemetry clutter.
+
+### Verified
+- Backend Incident Monitoring (`task-894`): **`2 passed, 1 warning`** (`52.86s`).
+- Frontend (`task-893`): **`13 passed (13)` Vitest (`61.49s`)** + **`vite build` (`2,886` modules, `875.03 kB` JS down from `891.27 kB`, `35.17s`, `BUILD_EXIT=0`)**.
+- Security hygiene: **`SECURITY_HYGIENE_OK`** (`462` tracked files, `0` secret matches).
+
+---
+
+## [0.12.16] — 2026-12-26 (Module 02 — Service Health Simplification & 5-Section Live View)
+
+### Changed
+- **Simplified [ServiceHealthPage.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/pages/ServiceHealthPage.jsx) to exact 5 sections:** Header (live pill, last updated, search, status filter, stale-only filter, auto-refresh toggle, manual refresh), **5 clickable summary cards** (`Total`, `Healthy`, `Down`, `Degraded`, `Unknown` where `Total = Healthy + Down + Degraded + Unknown`), sortable **Live Service Health table** (`internal` label on `notification-service`, `STALE` freshness indicator, zero fabricated `frontend`/`mysql-db` metrics), on-demand **Service Details side drawer** (service metadata, downtime, direct dependencies, 4 small charts: `CPU`, `JVM Heap`, `P95 Latency`, `HTTP Error Rate`, `View Incident` / `View Evidence` / `Open Grafana`), and **Recent Health Changes** (latest 10 verified transitions).
+- **Removed from Service Health page only (zero backend routes or sidebar modules deleted):** Dependency graph SVG, Cards view toggle, 8 heavy tabs (raw logs, traces, anomalies, full incident table), type/criticality dropdowns, `Req/s`/`Error %`/`Incidents` table columns, and unnecessary `api.serviceGraph()` call on `page === 'services'` in [App.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/App.jsx).
+
+### Verified
+- Backend Service Health & Real-Time Monitor (`task-868`): **`12 passed, 1 warning`** (`43.80s`).
+- Frontend (`task-867`): **`13 passed (13)` Vitest (`54.42s`)** + **`vite build` (`2,886` modules, `891.27 kB` JS down from `907.23 kB`, `39.16s`, `BUILD_EXIT=0`)**.
+- Security hygiene: **`SECURITY_HYGIENE_OK`** (`462` tracked files, `0` secret matches).
+
+---
+
+## [0.12.15] — 2026-12-26 (Module 01 — System Overview Simplification & 6-Section Live View)
+
+### Changed
+- **Simplified `OverviewPage` ([MonitoringPages.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/pages/MonitoringPages.jsx)) to exact 6 sections:** Header (`overall_health` badge `HEALTHY/DEGRADED/CRITICAL/UNKNOWN`, time range `15m/1h/6h/24h`, chart service, auto-refresh, manual refresh), **6 KPI cards** (`Service Health`, `Active Incidents`, `Critical Alerts`, `Recent Anomalies`, `API Response Time`, `HTTP Error Rate`), **4 charts** (`Process CPU %`, `JVM Heap MB`, `P95 Latency ms`, dual-axis `HTTP Requests/s & Error Rate %`, `connectNulls={false}`), compact **Service Health table** (`View All Services`), **top 5 active incidents** (`View All Incidents`), and horizontal **Monitoring Infrastructure Status** bar (`Open Grafana`).
+- **Removed from System Overview only (zero backend routes or sidebar modules deleted):** `Behavioral Coverage` KPI, `Pending Approvals` KPI/table, `Recent Anomalies` table, `Recent Application Errors` (Loki logs) card, `DB Connection Pool` chart, duplicate `Total/Down/Degraded` cards, duplicate `Logout` button, and vertical dependency cards.
+- **Backend & Polling ([overview_service.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/services/overview_service.py), [overview.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/api/routes/overview.py), [useOverviewData.js](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/hooks/useOverviewData.js), [api.js](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/services/api.js), [App.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/App.jsx)):** Added honest `overall_health`, `active_operational`/`active_critical_operational` (excludes `MANUAL_TEST`/`SIMULATED`/`FIXTURE`), `anomalies.in_window` (`?window_minutes=`), critical-first `active_incidents` (top 5), tightened summary polling to `5s` (`metrics` `15s`), and routed Overview incident `View` straight to Incident Monitoring.
+
+### Verified
+- Python overview tests (`task-835`): **`4 passed, 1 warning`** (`63.32s`).
+- Frontend (`task-836`): **`14 passed (14)` Vitest (`69.43s`)** + **`vite build` (`2,886` modules, `907.23 kB` JS down from `913.07 kB`, `37.67s`, `BUILD_EXIT=0`)**.
+- Security hygiene (`task-837`): **`SECURITY_HYGIENE_OK`** (`462` tracked files, `0` secret matches).
+
+---
+
+## [0.12.14] — 2026-12-26 (Module 06 — Evidence Explorer Deepening & Accessibility Pass)
+
+### Fixed & Added
+- **Backend ([evidence_repo.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/repositories/evidence_repo.py), [evidence_service.py](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/backend/app/services/evidence_service.py)):** Added `missing_requirements_count` from `root_cause_candidates.missing_evidence_json` (kept separate from collected evidence rows), `submitted_mode: "MANUAL_OPERATOR"` audit metadata on client `POST /evidence`, cycle-safe span `depth` + `is_incomplete` flag in `correlate_by_trace()`, and honest `loki.health_check()` fallback when `services` is empty.
+- **Frontend ([EvidenceExplorerPage.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/pages/EvidenceExplorerPage.jsx), [App.jsx](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/frontend/src/App.jsx)):** Expanded to **10 KPI cards**, **9 accessible `role="tab"` source tabs** (added `Anomalies`), `Trace ID` / `Sort` / `Custom Range` filters, **6 analytics charts** (added `Evidence Collection Timeline` and `Operational vs Behavioral`), `payload_hash`/sibling details drawer, hierarchical span tree w/ `INCOMPLETE` badge, `CONNECTED`/`DEGRADED` status pill, and full cross-module navigation.
+- **Tests:** Expanded `tests/unit/test_module06_evidence_explorer.py` (`3` test functions covering isolated dedup/timestamps/zero-vs-None/redaction/CSV/incomplete trace/unavailable backends + live MySQL parity) and updated `EvidenceExplorerPage` Vitest spec.
+
+### Verified
+- Python full run (`task-777`): **`107 passed, 2 failed`** (`270.70s`); separate Module 06 post-fix run (`task-797`): **`3 passed`** (`24.44s`).
+- Frontend (`task-788`): **`15 passed (15)` Vitest (`31.29s`)** + **`vite build` (`2,886` modules, `29.23s`, `BUILD_EXIT=0`)**.
+- Security hygiene (`task-779`): **`SECURITY_HYGIENE_OK`** (`462` tracked files, `0` secret matches).
+- Live stack: `Backend /health` `200 ok`, Prometheus **`8/8` targets `UP`**.
+
+---
+
 ## [0.12.13] — 2026-12-26 (Module 06 — Evidence Explorer Complete Full-Stack Integration)
 
 ### Added

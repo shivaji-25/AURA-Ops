@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import threading
 import time
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 
@@ -30,14 +32,19 @@ class HttpTelemetryClient:
         self.max_retries = max_retries
         self._transport = transport
         self._pool: httpx.Client | None = None
+        self._lock = threading.Lock()
 
     def _get_client(self) -> httpx.Client:
         if self._pool is None or self._pool.is_closed:
-            self._pool = httpx.Client(
-                timeout=self.timeout_sec,
-                transport=self._transport,
-                limits=httpx.Limits(max_connections=8, max_keepalive_connections=8),
-            )
+            with self._lock:
+                if self._pool is None or self._pool.is_closed:
+                    is_local = urlparse(self.base_url).hostname in {"127.0.0.1", "localhost", "::1"}
+                    self._pool = httpx.Client(
+                        timeout=self.timeout_sec,
+                        transport=self._transport,
+                        limits=httpx.Limits(max_connections=8, max_keepalive_connections=8),
+                        trust_env=not is_local,
+                    )
         return self._pool
 
     def close(self) -> None:

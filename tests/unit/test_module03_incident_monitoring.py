@@ -201,3 +201,12 @@ def test_im_isolated_filters_lifecycle_reopen_export_and_empty_state():
 
     # IM-26: Audit & simulated recovery note preserved; real incident never auto-closed by simulation
     assert client.get(f"/api/v1/incidents/{inc2_id}", headers=viewer_hdr).json()["status"] == "OPEN"
+
+    # operational_only=true excludes MANUAL_TEST/SIMULATED/FIXTURE while preserving DB records
+    op_list = client.get("/api/v1/incidents?operational_only=true", headers=viewer_hdr).json()
+    assert op_list["total"] == 1
+    assert [i["incident_id"] for i in op_list["items"]] == [inc1_id]
+    assert client.get("/api/v1/incidents/summary?operational_only=true", headers=viewer_hdr).json()["total"] == 1
+    op_csv = client.get("/api/v1/incidents/export?operational_only=true", headers=viewer_hdr).text
+    assert "MANUAL_TEST" not in op_csv
+    assert client.get("/api/v1/incidents", headers=viewer_hdr).json()["total"] == 2

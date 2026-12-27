@@ -148,6 +148,7 @@ class EvidenceService:
                     "source_type": created.source_type,
                     "external_system": created.external_system,
                     "data_quality_status": created.data_quality_status,
+                    "submitted_mode": "MANUAL_OPERATOR",
                 },
             )
             self.db.commit()
@@ -205,6 +206,8 @@ class EvidenceService:
         q: str | None = None,
         from_utc: datetime | None = None,
         to_utc: datetime | None = None,
+        operational_only: bool = False,
+        linked_approval_only: bool = False,
         sort_by: str = "observed_at",
         sort_dir: str = "desc",
         limit: int = 50,
@@ -222,6 +225,8 @@ class EvidenceService:
             q=q,
             from_utc=from_utc.replace(tzinfo=None) if from_utc else None,
             to_utc=to_utc.replace(tzinfo=None) if to_utc else None,
+            operational_only=operational_only,
+            linked_approval_only=linked_approval_only,
             sort_by=sort_by,
             sort_dir=sort_dir,
             limit=limit,
@@ -400,6 +405,30 @@ class EvidenceService:
             parsed = tempo.get_trace(trace_id)
             tempo_available = True
             services = sorted(set(services) | set(parsed.participating_services))
+            by_id = {sp.span_id: sp for sp in parsed.spans if sp.span_id}
+            # Compute hierarchy depth safely (cycle-protected) and flag incomplete traces
+            def _depth(span_id: str | None) -> int:
+                d = 0
+                cur = span_id
+                seen: set[str] = set()
+                while cur and cur in by_id and cur not in seen and d < 12:
+                    seen.add(cur)
+                    pid = by_id[cur].parent_span_id
+                    if not pid or pid not in by_id:
+                        break
+                    cur = pid
+                    d += 1
+                return d
+
+            is_incomplete = any(
+                (sp.duration_ms is None) or (sp.parent_span_id is not None and sp.parent_span_id not in by_id)
+                for sp in parsed.spans
+            ) or len(parsed.spans) == 0
+
+            ordered_spans = sorted(
+                parsed.spans,
+                key=lambda s: (s.start_ms if s.start_ms is not None else 0.0, _depth(s.span_id)),
+            )
             trace_detail = {
                 "trace_id": parsed.trace_id,
                 "root_service": parsed.root_service,
@@ -407,10 +436,12 @@ class EvidenceService:
                 "duration_ms": parsed.duration_ms,
                 "participating_services": parsed.participating_services,
                 "error_span_count": parsed.error_span_count,
+                "is_incomplete": is_incomplete,
                 "spans": [
                     {
                         "span_id": sp.span_id,
                         "parent_span_id": sp.parent_span_id,
+                        "depth": _depth(sp.span_id),
                         "service_name": sp.service_name,
                         "operation_name": sp.operation_name,
                         "duration_ms": sp.duration_ms,
@@ -418,7 +449,7 @@ class EvidenceService:
                         "end_ms": sp.end_ms,
                         "is_error": sp.is_error,
                     }
-                    for sp in parsed.spans
+                    for sp in ordered_spans
                 ],
             }
         except (AdapterUnavailableError, AdapterQueryError):
@@ -428,6 +459,11 @@ class EvidenceService:
         correlated_logs: list[dict[str, Any]] = []
         end_utc = datetime.now(timezone.utc)
         start_utc = end_utc - timedelta(hours=6)
+        if not services:
+            try:
+                loki_available = bool(loki.health_check())
+            except Exception:
+                loki_available = False
         for svc in services[:4]:
             try:
                 sigs = loki.query_logs(service=svc, start_utc=start_utc, end_utc=end_utc, limit=30)

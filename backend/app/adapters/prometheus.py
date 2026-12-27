@@ -87,27 +87,33 @@ METRIC_TEMPLATES: dict[str, MetricTemplate] = {
     ),
     "http_requests_total": MetricTemplate(
         key="http_requests_total",
-        promql_template='sum(http_server_requests_seconds_count{{job="mycinebook-services", service="{service}"}})',
+        promql_template='sum(http_server_requests_seconds_count{{job="mycinebook-services", service="{service}", uri!~"/actuator.*"}})',
         unit="count",
-        description="Cumulative HTTP server request count",
+        description="Cumulative non-Actuator HTTP server request count",
     ),
     "http_request_rate": MetricTemplate(
         key="http_request_rate",
-        promql_template='sum(rate(http_server_requests_seconds_count{{job="mycinebook-services", service="{service}"}}[1m]))',
+        promql_template='sum(rate(http_server_requests_seconds_count{{job="mycinebook-services", service="{service}", uri!~"/actuator.*"}}[1m]))',
         unit="req/s",
-        description="1m request throughput",
+        description="1m non-Actuator request throughput",
     ),
     "http_error_rate": MetricTemplate(
         key="http_error_rate",
-        promql_template='sum(rate(http_server_requests_seconds_count{{job="mycinebook-services", service="{service}", outcome=~"CLIENT_ERROR|SERVER_ERROR"}}[1m]))',
+        promql_template='sum(rate(http_server_requests_seconds_count{{job="mycinebook-services", service="{service}", uri!~"/actuator.*", outcome=~"CLIENT_ERROR|SERVER_ERROR"}}[1m]))',
         unit="req/s",
-        description="1m HTTP 4xx/5xx error rate",
+        description="1m non-Actuator HTTP 4xx/5xx error rate",
+    ),
+    "http_server_error_rate": MetricTemplate(
+        key="http_server_error_rate",
+        promql_template='sum(rate(http_server_requests_seconds_count{{job="mycinebook-services", service="{service}", uri!~"/actuator.*", outcome="SERVER_ERROR"}}[1m]))',
+        unit="req/s",
+        description="1m non-Actuator HTTP 5xx server error rate (excludes expected 4xx client errors)",
     ),
     "http_latency_p95": MetricTemplate(
         key="http_latency_p95",
-        promql_template='histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{{job="mycinebook-services", service="{service}"}}[1m])))',
+        promql_template='histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{{job="mycinebook-services", service="{service}", uri!~"/actuator.*"}}[1m])))',
         unit="s",
-        description="1m p95 HTTP response latency",
+        description="1m non-Actuator p95 HTTP response latency",
     ),
     "jvm_heap_used_bytes": MetricTemplate(
         key="jvm_heap_used_bytes",
@@ -145,9 +151,10 @@ GROUPED_METRIC_TEMPLATES: dict[str, str] = {
     "process_cpu_usage": 'process_cpu_usage{job="mycinebook-services"}',
     "jvm_heap_used_bytes": 'sum by (service) (jvm_memory_used_bytes{job="mycinebook-services", area="heap"})',
     "jvm_heap_max_bytes": 'sum by (service) (jvm_memory_max_bytes{job="mycinebook-services", area="heap"})',
-    "http_request_rate": 'sum by (service) (rate(http_server_requests_seconds_count{job="mycinebook-services"}[1m]))',
-    "http_error_rate": 'sum by (service) (rate(http_server_requests_seconds_count{job="mycinebook-services", outcome=~"CLIENT_ERROR|SERVER_ERROR"}[1m]))',
-    "http_latency_p95": 'histogram_quantile(0.95, sum by (service, le) (rate(http_server_requests_seconds_bucket{job="mycinebook-services"}[1m])))',
+    "http_request_rate": 'sum by (service) (rate(http_server_requests_seconds_count{job="mycinebook-services", uri!~"/actuator.*"}[1m]))',
+    "http_error_rate": 'sum by (service) (rate(http_server_requests_seconds_count{job="mycinebook-services", uri!~"/actuator.*", outcome=~"CLIENT_ERROR|SERVER_ERROR"}[1m]))',
+    "http_server_error_rate": 'sum by (service) (rate(http_server_requests_seconds_count{job="mycinebook-services", uri!~"/actuator.*", outcome="SERVER_ERROR"}[1m]))',
+    "http_latency_p95": 'histogram_quantile(0.95, sum by (service, le) (rate(http_server_requests_seconds_bucket{job="mycinebook-services", uri!~"/actuator.*"}[1m])))',
     "hikaricp_connections_active": 'hikaricp_connections_active{job="mycinebook-services"}',
     "hikaricp_connections_max": 'hikaricp_connections_max{job="mycinebook-services"}',
 }
@@ -167,6 +174,9 @@ class PrometheusAdapter:
         self._client = HttpTelemetryClient(
             base_url, timeout_sec=timeout_sec, max_retries=max_retries, transport=transport
         )
+
+    def close(self) -> None:
+        self._client.close()
 
     def health_check(self) -> bool:
         return self._client.check_get_ok("/-/ready")

@@ -33,16 +33,24 @@ def test_overview_summary_and_activity_auth_and_mysql_parity():
     assert client.get("/api/v1/overview/summary").status_code == 401
     assert client.get("/api/v1/overview/activity").status_code == 401
 
-    r_sum = client.get("/api/v1/overview/summary", headers=hdr)
+    r_sum = client.get("/api/v1/overview/summary?window_minutes=60", headers=hdr)
     assert r_sum.status_code == 200
     s_body = r_sum.json()
     assert s_body["remediation"]["mode"] == "SIMULATION_ONLY"
+    assert s_body["overall_health"] in ("HEALTHY", "DEGRADED", "CRITICAL", "UNKNOWN")
     assert s_body["services"]["total"] == 9
+    assert "active_operational" in s_body["incidents"]
+    assert "active_critical_operational" in s_body["incidents"]
+    assert "active_test_artifacts" in s_body["incidents"]
+    assert "active_critical_test_artifacts" in s_body["incidents"]
+    assert isinstance(s_body.get("overall_health_reason"), str) and len(s_body["overall_health_reason"]) > 0
+    assert "in_window" in s_body["anomalies"] and s_body["anomalies"]["window_minutes"] == 60
     assert {"backend", "mysql", "prometheus", "grafana", "loki", "tempo", "alloy", "otel-collector"} <= set(s_body["dependencies"].keys())
 
     r_act = client.get("/api/v1/overview/activity?limit=8", headers=hdr)
     assert r_act.status_code == 200
     a_body = r_act.json()
+    assert len(a_body["active_incidents"]) <= 5
     assert len(a_body["recent_incidents"]) <= 8
     assert len(a_body["recent_anomalies"]) <= 8
 

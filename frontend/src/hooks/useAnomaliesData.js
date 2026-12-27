@@ -2,14 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../services/api';
 
 const LIST_INTERVAL_MS = 5000;
-const TIMELINE_INTERVAL_MS = 10000;
-const MODEL_INTERVAL_MS = 30000;
+const TIMELINE_INTERVAL_MS = 15000;
 
 /**
- * Tiered polling hook for Module 04 Anomaly Timeline.
- * - List & Analytics: 5s
- * - Timeline chart: 10s
- * - Model / Scheduler status: 30s
+ * Lightweight tiered polling hook for simplified Module 04 Anomaly Timeline.
+ * - List & Analytics: 5s (full-dataset SQL aggregates)
+ * - Main Prometheus timeline chart: 15s
+ * - Dropped unnecessary /detection/models & /detection/status polling.
  * NEVER calls POST /detection/run or POST /detection/train automatically.
  */
 export function useAnomaliesData({
@@ -22,14 +21,11 @@ export function useAnomaliesData({
   const [listData, setListData] = useState({ items: [], total: 0, limit: 25, offset: 0 });
   const [analytics, setAnalytics] = useState(null);
   const [timeline, setTimeline] = useState(null);
-  const [models, setModels] = useState([]);
-  const [detStatus, setDetStatus] = useState(null);
   const [backendUnavailable, setBackendUnavailable] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
 
   const listAbortRef = useRef(null);
   const tlAbortRef = useRef(null);
-  const metaAbortRef = useRef(null);
   const authStoppedRef = useRef(false);
   const mountedRef = useRef(true);
   const filtersRef = useRef(filters);
@@ -69,7 +65,7 @@ export function useAnomaliesData({
     const ctrl = new AbortController();
     tlAbortRef.current = ctrl;
     try {
-      const res = await api.anomalyTimeline(timelineService, timelineMetric, timelineWindow, { signal: ctrl.signal });
+      const res = await api.anomalyTimeline(timelineService, timelineMetric, Math.min(timelineWindow, 1440), { signal: ctrl.signal });
       if (!mountedRef.current || ctrl.signal.aborted) return;
       setTimeline(res);
     } catch (err) {
@@ -79,28 +75,6 @@ export function useAnomaliesData({
       if (tlAbortRef.current === ctrl) tlAbortRef.current = null;
     }
   }, [enabled, timelineService, timelineMetric, timelineWindow]);
-
-  const fetchMeta = useCallback(async ({ force = false } = {}) => {
-    if (!enabled || authStoppedRef.current || !mountedRef.current) return;
-    if (!force && typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-    if (metaAbortRef.current) metaAbortRef.current.abort();
-    const ctrl = new AbortController();
-    metaAbortRef.current = ctrl;
-    try {
-      const [m, st] = await Promise.all([
-        api.detectionModels({ signal: ctrl.signal }),
-        api.detectionStatus({ signal: ctrl.signal }),
-      ]);
-      if (!mountedRef.current || ctrl.signal.aborted) return;
-      setModels(m?.models || []);
-      setDetStatus(st);
-    } catch (err) {
-      if (!mountedRef.current || err?.name === 'AbortError') return;
-      if (err?.status === 401) { authStoppedRef.current = true; return; }
-    } finally {
-      if (metaAbortRef.current === ctrl) metaAbortRef.current = null;
-    }
-  }, [enabled]);
 
   useEffect(() => { if (enabled) authStoppedRef.current = false; }, [enabled]);
 
@@ -132,28 +106,18 @@ export function useAnomaliesData({
     return () => { clearInterval(t); if (tlAbortRef.current) tlAbortRef.current.abort(); };
   }, [enabled, fetchTimeline]);
 
-  useEffect(() => {
-    if (!enabled) return undefined;
-    fetchMeta({ force: true });
-    const t = setInterval(() => fetchMeta(), MODEL_INTERVAL_MS);
-    return () => { clearInterval(t); if (metaAbortRef.current) metaAbortRef.current.abort(); };
-  }, [enabled, fetchMeta]);
-
   useEffect(() => () => { mountedRef.current = false; }, []);
 
   const refreshAll = useCallback(() => {
     fetchListAndAnalytics({ force: true });
     fetchTimeline({ force: true });
-    fetchMeta({ force: true });
-  }, [fetchListAndAnalytics, fetchTimeline, fetchMeta]);
+  }, [fetchListAndAnalytics, fetchTimeline]);
 
   return {
     items: listData.items || [],
     total: listData.total ?? 0,
     analytics,
     timeline,
-    models,
-    detStatus,
     backendUnavailable,
     lastUpdated,
     refreshAll,

@@ -43,6 +43,7 @@ def _get_grafana_client() -> httpx.Client:
             _grafana_http_pool = httpx.Client(
                 timeout=1.5,
                 limits=httpx.Limits(max_connections=4, max_keepalive_connections=4),
+                trust_env=False,
             )
         return _grafana_http_pool
 
@@ -85,10 +86,17 @@ class TelemetryService:
             return False
 
     def get_status(self) -> TelemetryStatusResponse:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            f_prom = pool.submit(self.prometheus.health_check)
+            f_loki = pool.submit(self.loki.health_check)
+            f_tempo = pool.submit(self.tempo.health_check)
+            prom_ok = f_prom.result()
+            loki_ok = f_loki.result()
+            tempo_ok = f_tempo.result()
         return TelemetryStatusResponse(
-            prometheus="UP" if self.prometheus.health_check() else "DOWN",
-            loki="UP" if self.loki.health_check() else "DOWN",
-            tempo="UP" if self.tempo.health_check() else "DOWN",
+            prometheus="UP" if prom_ok else "DOWN",
+            loki="UP" if loki_ok else "DOWN",
+            tempo="UP" if tempo_ok else "DOWN",
             checked_at=datetime.now(timezone.utc),
         )
 

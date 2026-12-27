@@ -3,11 +3,22 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from ..models.evidence import EvidenceReference
+from ..models.incident import Incident
+from ..models.remediation import RecoveryApproval
+from ..models.root_cause_candidate import RootCauseCandidate
 from ..models.service import Service
+from .incident_repo import EXCLUDED_TEST_SOURCES
+
+
+def _operational_incident_ids_subquery():
+    return select(Incident.incident_id).where(
+        Incident.source.notin_(EXCLUDED_TEST_SOURCES),
+        or_(Incident.created_by.is_(None), ~Incident.created_by.like("%-inttest")),
+    )
 
 
 class EvidenceRepository:
@@ -47,14 +58,24 @@ class EvidenceRepository:
         q: str | None = None,
         from_utc: datetime | None = None,
         to_utc: datetime | None = None,
+        operational_only: bool = False,
+        linked_approval_only: bool = False,
     ) -> list[Any]:
         filters: list[Any] = []
+        if operational_only:
+            op_inc_ids = _operational_incident_ids_subquery()
+            filters.append(or_(EvidenceReference.incident_id.is_(None), EvidenceReference.incident_id.in_(op_inc_ids)))
+        if linked_approval_only:
+            filters.append(EvidenceReference.incident_id.in_(select(RecoveryApproval.incident_id)))
         if incident_id is not None:
             filters.append(EvidenceReference.incident_id == incident_id)
         if service_id is not None:
             filters.append(EvidenceReference.service_id == service_id)
         if source_type and source_type != "ALL":
-            filters.append(EvidenceReference.source_type == source_type)
+            if source_type == "ADDITIONAL":
+                filters.append(EvidenceReference.source_type.not_in(("METRIC", "LOG", "TRACE")))
+            else:
+                filters.append(EvidenceReference.source_type == source_type)
         if external_system and external_system != "ALL":
             filters.append(EvidenceReference.external_system == external_system)
         if stance and stance != "ALL":
@@ -96,6 +117,8 @@ class EvidenceRepository:
         q: str | None = None,
         from_utc: datetime | None = None,
         to_utc: datetime | None = None,
+        operational_only: bool = False,
+        linked_approval_only: bool = False,
         sort_by: str = "observed_at",
         sort_dir: str = "desc",
         limit: int = 50,
@@ -113,6 +136,8 @@ class EvidenceRepository:
             q=q,
             from_utc=from_utc,
             to_utc=to_utc,
+            operational_only=operational_only,
+            linked_approval_only=linked_approval_only,
         )
         stmt = select(EvidenceReference)
         count_stmt = select(func.count(EvidenceReference.evidence_id))
@@ -152,6 +177,8 @@ class EvidenceRepository:
         q: str | None = None,
         from_utc: datetime | None = None,
         to_utc: datetime | None = None,
+        operational_only: bool = False,
+        linked_approval_only: bool = False,
     ) -> dict[str, Any]:
         filters = self._build_filters(
             incident_id=incident_id,
@@ -165,6 +192,8 @@ class EvidenceRepository:
             q=q,
             from_utc=from_utc,
             to_utc=to_utc,
+            operational_only=operational_only,
+            linked_approval_only=linked_approval_only,
         )
         svc_map = self.service_names_map()
 
@@ -174,22 +203,24 @@ class EvidenceRepository:
                 st = st.where(*filters)
             return {str(k or "UNKNOWN"): int(v) for k, v in self.db.execute(st).all()}
 
-        total_st = select(func.count(EvidenceReference.evidence_id))
-        avail_st = select(func.count(EvidenceReference.evidence_id)).where(EvidenceReference.is_available.is_(True))
-        unavail_st = select(func.count(EvidenceReference.evidence_id)).where(EvidenceReference.is_available.is_(False))
-        trace_st = select(func.count(EvidenceReference.evidence_id)).where(
-            EvidenceReference.trace_id.is_not(None), EvidenceReference.trace_id != ""
+        agg_st = select(
+            func.count(EvidenceReference.evidence_id),
+            func.sum(case((EvidenceReference.is_available.is_(True), 1), else_=0)),
+            func.sum(case((EvidenceReference.is_available.is_(False), 1), else_=0)),
+            func.sum(
+                case(
+                    ((EvidenceReference.trace_id.is_not(None)) & (EvidenceReference.trace_id != ""), 1),
+                    else_=0,
+                )
+            ),
         )
         if filters:
-            total_st = total_st.where(*filters)
-            avail_st = avail_st.where(*filters)
-            unavail_st = unavail_st.where(*filters)
-            trace_st = trace_st.where(*filters)
-
-        total = int(self.db.scalar(total_st) or 0)
-        available = int(self.db.scalar(avail_st) or 0)
-        unavailable = int(self.db.scalar(unavail_st) or 0)
-        with_trace = int(self.db.scalar(trace_st) or 0)
+            agg_st = agg_st.where(*filters)
+        agg_row = self.db.execute(agg_st).one()
+        total = int(agg_row[0] or 0)
+        available = int(agg_row[1] or 0)
+        unavailable = int(agg_row[2] or 0)
+        with_trace = int(agg_row[3] or 0)
 
         by_source = _grouped(EvidenceReference.source_type)
         by_stance = _grouped(EvidenceReference.stance)
@@ -229,20 +260,42 @@ class EvidenceRepository:
         behavioral = by_source.get("INVARIANT", 0)
         operational = max(0, total - behavioral)
 
+        # Missing evidence requirements live inside RCA candidates — kept strictly separate from collected evidence rows
+        miss_st = select(RootCauseCandidate.missing_evidence_json)
+        if operational_only:
+            miss_st = miss_st.where(RootCauseCandidate.incident_id.in_(_operational_incident_ids_subquery()))
+        if linked_approval_only:
+            miss_st = miss_st.where(RootCauseCandidate.incident_id.in_(select(RecoveryApproval.incident_id)))
+        if incident_id is not None:
+            miss_st = miss_st.where(RootCauseCandidate.incident_id == incident_id)
+        if service_id is not None:
+            miss_st = miss_st.where(RootCauseCandidate.service_id == service_id)
+        missing_requirements_count = 0
+        for (miss_list,) in self.db.execute(miss_st).all():
+            if isinstance(miss_list, list):
+                missing_requirements_count += len(miss_list)
+
+        metric_count = by_source.get("METRIC", 0)
+        log_count = by_source.get("LOG", 0)
+        trace_count = by_source.get("TRACE", 0)
+        additional_count = max(0, total - (metric_count + log_count + trace_count))
+
         return {
             "total": total,
             "available_count": available,
             "unavailable_count": unavailable,
             "with_trace_id_count": with_trace,
-            "metric_count": by_source.get("METRIC", 0),
-            "log_count": by_source.get("LOG", 0),
-            "trace_count": by_source.get("TRACE", 0),
+            "metric_count": metric_count,
+            "log_count": log_count,
+            "trace_count": trace_count,
+            "additional_count": additional_count,
             "invariant_count": behavioral,
             "probe_count": by_source.get("PROBE", 0),
             "supporting_count": by_stance.get("SUPPORTING", 0),
             "contradicting_count": by_stance.get("CONTRADICTING", 0),
             "missing_count": by_stance.get("MISSING", 0),
             "neutral_count": by_stance.get("NEUTRAL", 0),
+            "missing_requirements_count": missing_requirements_count,
             "by_source_type": by_source,
             "by_stance": by_stance,
             "by_external_system": by_system,

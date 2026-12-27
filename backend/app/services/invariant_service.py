@@ -23,7 +23,8 @@ from ..invariants import (
     InvariantEvaluationEngine,
     InvariantRegistry,
 )
-from ..models import Anomaly, BehavioralInvariant, EvidenceReference, Incident, InvariantEvaluation, Service
+from ..models import Anomaly, BehavioralInvariant, EvidenceReference, Incident, InvariantEvaluation, RecoveryApproval, Service
+from ..repositories.incident_repo import EXCLUDED_TEST_SOURCES
 from .audit_service import AuditService
 
 
@@ -320,24 +321,35 @@ class InvariantService:
 
         return inc.incident_id, ev_ref.evidence_id, anom.anomaly_id if anom else None
 
-    def get_summary(self) -> dict[str, Any]:
+    def get_summary(self, *, operational_only: bool = False) -> dict[str, Any]:
         defs = self.registry.list_all()
-        counts = dict(
-            self.db.query(InvariantEvaluation.status, func.count(InvariantEvaluation.evaluation_id))
-            .group_by(InvariantEvaluation.status)
-            .all()
+        ev_filter = (
+            [InvariantEvaluation.source_type.notin_(EXCLUDED_TEST_SOURCES)]
+            if operational_only
+            else []
         )
-        # Latest status per registered invariant for honest live conclusive coverage
-        latest_statuses: dict[str, str] = {}
-        rows = (
-            self.db.query(InvariantEvaluation)
-            .order_by(desc(InvariantEvaluation.evaluated_at), desc(InvariantEvaluation.evaluation_id))
-            .limit(100)
-            .all()
+        counts_q = self.db.query(InvariantEvaluation.status, func.count(InvariantEvaluation.evaluation_id))
+        if ev_filter:
+            counts_q = counts_q.filter(*ev_filter)
+        counts = dict(counts_q.group_by(InvariantEvaluation.status).all())
+
+        # Exact latest status per registered invariant via SQL MAX(evaluation_id) subquery
+        latest_sub = (
+            self.db.query(
+                InvariantEvaluation.invariant_code.label("code"),
+                func.max(InvariantEvaluation.evaluation_id).label("max_id"),
+            )
         )
-        for r in rows:
-            if r.invariant_code not in latest_statuses:
-                latest_statuses[r.invariant_code] = r.status
+        if ev_filter:
+            latest_sub = latest_sub.filter(*ev_filter)
+        latest_sub = latest_sub.group_by(InvariantEvaluation.invariant_code).subquery()
+
+        latest_statuses: dict[str, str] = {
+            code: st
+            for code, st in self.db.query(InvariantEvaluation.invariant_code, InvariantEvaluation.status)
+            .join(latest_sub, InvariantEvaluation.evaluation_id == latest_sub.c.max_id)
+            .all()
+        }
         conclusive = sum(1 for st in latest_statuses.values() if st in ("PASSED", "FAILED"))
         ro_enabled = bool(getattr(self.collector, "db_evidence", None) and self.collector.db_evidence.is_enabled)
         return {
@@ -364,9 +376,15 @@ class InvariantService:
         severity: str | None = None,
         service_id: int | None = None,
         incident_id: int | None = None,
+        operational_only: bool = False,
+        linked_approval_only: bool = False,
         limit: int = 50,
     ) -> list[InvariantEvaluation]:
         q = self.db.query(InvariantEvaluation)
+        if operational_only:
+            q = q.filter(InvariantEvaluation.source_type.notin_(EXCLUDED_TEST_SOURCES))
+        if linked_approval_only:
+            q = q.filter(InvariantEvaluation.incident_id.in_(self.db.query(RecoveryApproval.incident_id)))
         if status:
             q = q.filter(InvariantEvaluation.status == status)
         if invariant_code:

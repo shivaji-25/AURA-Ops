@@ -6,27 +6,29 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from ...core.security import Principal
+from ...schemas.responses import OverviewActivityResponse, OverviewSummaryResponse
 from ...services.overview_service import OverviewService
 from ...services.realtime_health_monitor import RealtimeHealthMonitor
-from ..deps import get_db, get_health_monitor, require_viewer
+from ..deps import get_db, get_health_monitor, require_monitoring_reader
 
 router = APIRouter(prefix="/overview", tags=["overview"])
 
 
-@router.get("/summary", summary="Lightweight System Overview KPI and dependency summary")
+@router.get("/summary", response_model=OverviewSummaryResponse, summary="Lightweight System Overview KPI and dependency summary")
 def get_overview_summary(
-    _: Principal = Depends(require_viewer),
+    window_minutes: int = Query(default=15, ge=5, le=1440, description="Time window in minutes for recent anomaly counts."),
+    _: Principal = Depends(require_monitoring_reader),
     db: Session = Depends(get_db),
     monitor: RealtimeHealthMonitor = Depends(get_health_monitor),
-) -> dict[str, Any]:
-    return OverviewService(db, monitor).get_summary()
+) -> OverviewSummaryResponse:
+    return OverviewSummaryResponse.model_validate(OverviewService(db, monitor).get_summary(window_minutes=window_minutes))
 
 
-@router.get("/activity", summary="Recent incidents, anomalies, and pending approvals for System Overview")
+@router.get("/activity", response_model=OverviewActivityResponse, summary="Recent incidents, anomalies, and pending approvals for System Overview")
 def get_overview_activity(
-    limit: int = Query(default=8, ge=1, le=25),
-    _: Principal = Depends(require_viewer),
+    limit: int = Query(default=8, ge=1, le=25, description="Maximum number of recent incidents and anomalies to return."),
+    _: Principal = Depends(require_monitoring_reader),
     db: Session = Depends(get_db),
     monitor: RealtimeHealthMonitor = Depends(get_health_monitor),
-) -> dict[str, Any]:
-    return OverviewService(db, monitor).get_activity(limit=limit)
+) -> OverviewActivityResponse:
+    return OverviewActivityResponse.model_validate(OverviewService(db, monitor).get_activity(limit=limit))

@@ -12,8 +12,13 @@ class AuditRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    def get_latest_event(self) -> AuditEvent | None:
-        return self.db.scalar(select(AuditEvent).order_by(AuditEvent.audit_id.desc()).limit(1))
+    def get_latest_event(self, *, for_share: bool = False) -> AuditEvent | None:
+        stmt = select(AuditEvent).order_by(AuditEvent.audit_id.desc()).limit(1)
+        if for_share:
+            # Uses FOR SHARE (permitted with SELECT-only grant on aura_ops_app) to force
+            # an InnoDB locking current read bypassing stale REPEATABLE-READ snapshots.
+            stmt = stmt.with_for_update(read=True)
+        return self.db.scalar(stmt)
 
     def append(self, event: AuditEvent) -> AuditEvent:
         self.db.add(event)

@@ -13,9 +13,9 @@ from backend.app.core.security import Role, create_access_token
 from backend.app.database import get_session_factory
 from backend.app.diagnostics import ProbeExecStatus, ProbeOutcome, ProbeRegistry, ReadOnlyProbeExecutor
 from backend.app.invariants import BusinessEvidenceCollector
-from backend.app.main import create_app
 from backend.app.models import InvariantEvaluation
 from backend.app.services import AuditService
+from tests.integration._isolated_db import isolated_app_client
 
 
 def _auth(role: Role, sub: str = "phase12c-inttest") -> dict[str, str]:
@@ -27,9 +27,14 @@ def _auth(role: Role, sub: str = "phase12c-inttest") -> dict[str, str]:
 
 
 @pytest.fixture(scope="module")
-def live_client() -> TestClient:
-    with TestClient(create_app()) as client:
-        yield client
+def live_env():
+    with isolated_app_client() as (client, session_factory):
+        yield client, session_factory
+
+
+@pytest.fixture(scope="module")
+def live_client(live_env) -> TestClient:
+    return live_env[0]
 
 
 def test_live_phase12c_probes_scheduler_services_and_isolation(live_client: TestClient) -> None:
@@ -73,8 +78,27 @@ def test_live_phase12c_probes_scheduler_services_and_isolation(live_client: Test
     assert "LIKELIHOOD_UNAVAILABLE" in outcome.summary_redacted
 
 
-def test_live_phase12c_rca_consumes_real_invariant_evaluations(live_client: TestClient) -> None:
-    with get_session_factory()() as db:
+def test_live_phase12c_rca_consumes_real_invariant_evaluations(live_env) -> None:
+    live_client, iso_session_factory = live_env
+    # Seed a FAILED INV-01 fixture evaluation inside the isolated test DB
+    r_seed = live_client.post(
+        "/api/v1/invariants/INV-01/evaluate",
+        json={
+            "workflow_ref": "BK-ISO-P12C-SEED",
+            "http_status": 200,
+            "infrastructure_status": "NORMAL",
+            "source_type": "FIXTURE",
+            "data": {
+                "booking_confirmed": True,
+                "booking_record_exists": False,
+                "seat_lock_consistent": False,
+                "seat_locks": [(999, "Z1")],
+            },
+        },
+        headers=_auth(Role.OPERATOR),
+    )
+    assert r_seed.status_code == 200 and r_seed.json()["status"] == "FAILED"
+    with iso_session_factory() as db:
         ev = (
             db.query(InvariantEvaluation)
             .filter(InvariantEvaluation.status == "FAILED", InvariantEvaluation.incident_id.isnot(None))
@@ -105,7 +129,7 @@ def test_live_phase12c_rca_consumes_real_invariant_evaluations(live_client: Test
     assert by_code["probe_gateway_internal_block"]["exclusion_reason"] == "LIKELIHOOD_UNAVAILABLE"
     assert by_code["probe_gateway_internal_block"]["expected_information_gain"] is None
 
-    # Audit hash chain stays intact
-    with get_session_factory()() as db:
+    # Isolated audit hash chain stays intact
+    with iso_session_factory() as db:
         ok, _, broken_id = AuditService(db).verify_chain()
         assert ok is True and broken_id is None

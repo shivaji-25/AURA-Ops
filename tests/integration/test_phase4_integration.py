@@ -14,7 +14,7 @@ from sqlalchemy.exc import OperationalError, ProgrammingError
 from backend.app.core.config import get_settings
 from backend.app.core.security import Role, create_access_token
 from backend.app.database import get_engine
-from backend.app.main import create_app
+from tests.integration._isolated_db import isolated_app_client
 
 
 def _auth_header(role: Role, subject: str = "phase4-inttest") -> dict[str, str]:
@@ -31,8 +31,10 @@ def _auth_header(role: Role, subject: str = "phase4-inttest") -> dict[str, str]:
 
 @pytest.fixture(scope="module")
 def live_client() -> TestClient:
-    app = create_app()
-    with TestClient(app) as client:
+    # Isolated SQLite aura_ops DB + background health monitor disabled so Prometheus-only
+    # POST /services/sync never races RealtimeHealthMonitor HTTP probes; telemetry & MySQL
+    # privilege isolation checks remain 100% live read-only.
+    with isolated_app_client() as (client, _):
         yield client
 
 

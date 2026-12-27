@@ -23,6 +23,7 @@ from ...core.security import (
     get_current_principal,
 )
 from ...database import get_db
+from ...schemas.responses import LogoutResponse
 from ...models.user import AuraOpsUser, RevokedToken
 from ...services import AuditService
 
@@ -88,6 +89,12 @@ def login(
         db.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Account is deactivated.")
 
+    if str(user.role).upper() == Role.SYSTEM_AGENT.value:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Internal engine identity cannot sign in as a human user.",
+        )
+
     if needs_rehash(user.password_hash):
         user.password_hash = hash_password(req.password)
 
@@ -146,7 +153,7 @@ def login(
     )
 
 
-@router.post("/logout", summary="Logout and revoke current session token")
+@router.post("/logout", response_model=LogoutResponse, summary="Logout and revoke current session token")
 def logout(
     request: Request,
     response: Response,

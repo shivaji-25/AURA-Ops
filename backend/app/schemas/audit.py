@@ -34,3 +34,9 @@ class AuditChainVerifyResponse(BaseModel):
     intact: bool
     checked_count: int
     first_broken_id: int | None = None
+    historical_fork_count: int = 0
+    historical_fork_ids: list[int] = []
+    hash_corruption_count: int = 0
+    last_fork_audit_id: int | None = None
+    recent_chain_intact_since_last_fork: bool = True
+    recent_verified_count: int = 0

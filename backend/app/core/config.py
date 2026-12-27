@@ -99,6 +99,13 @@ class Settings(BaseSettings):
     health_otel_collector_url: str = ""  # Internal-only by default (4317/4318 not published)
     health_incident_cooldown_seconds: int = Field(default=60, ge=10, le=3600)
 
+    # Phase 13 — Notification Engine & Low-Risk Automation Controls (SIMULATION_ONLY)
+    notification_email_mode: Literal["disabled", "local_test"] = "disabled"
+    notification_max_retries: int = Field(default=3, ge=1, le=5)
+    notification_escalation_minutes: int = Field(default=15, ge=1, le=240)
+    auto_low_risk_simulation_enabled: bool = False
+    standing_approved_low_risk_actions: str = "COLLECT_ADDITIONAL_EVIDENCE,RECOMMEND_MANUAL_INVESTIGATION,SIMULATE_RESOURCE_ADJUSTMENT"
+
     model_config = SettingsConfigDict(
         env_file=("backend/.env", ".env"),
         env_file_encoding="utf-8",

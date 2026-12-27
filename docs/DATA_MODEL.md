@@ -344,3 +344,15 @@ erDiagram
 - Zero raw customer emails, passwords, JWTs, Razorpay keys, or `X-Internal-Api-Key` values are persisted anywhere in `aura_ops`.
 - All `summary_redacted`, `redacted_sample_refs`, `result_summary_redacted`, and `metadata_redacted` fields pass through a centralized redaction sanitizer before insert.
 - Raw metrics reside in Prometheus (3-day local retention), raw logs in Loki (3–7 day local retention), and traces in Tempo (24–72 hour local retention).
+
+
+---
+
+## Phase 13 Additive Migration (`0009_phase13_notifications` — NOT Applied to Live MySQL Without Approval)
+
+- **`incident_notifications`**: `notification_id` (PK), `notification_uid` (UNIQUE), `incident_id` (FK → `incidents.incident_id`, `ON DELETE SET NULL`), `service_name`, `event_type`, `severity`, `title`, `summary_redacted`, `impact_summary`, `suspected_cause`, `recommended_action`, `recovery_risk`, `approval_required`, `approval_id`, `evidence_refs_json`, `destination_role`, `channel`, `delivery_status`, `attempts`, `max_attempts`, `last_error`, `next_retry_at`, `acknowledged_by`, `acknowledged_at`, `escalated_at`, `first_observed_at`, `dedup_key` (**UNIQUE** `uk_inc_notif_dedup`), `created_at`, `updated_at`. Indexes: `idx_inc_notif_unread_sev`, `idx_inc_notif_incident`, `idx_inc_notif_delivery`.
+- **`notification_deliveries`**: `delivery_id` (PK), `notification_id` (FK → `incident_notifications.notification_id`, `ON DELETE CASCADE`), `channel`, `attempt_no`, `status` (`DELIVERED` | `ACCEPTED_TEST` | `FAILED` | `UNAVAILABLE`), `provider_message_id`, `error_redacted`, `attempted_at`. Index: `idx_notif_deliv_notif_time`.
+- **Proposed least-privilege grants (after approved `alembic upgrade head`):**
+  - `GRANT SELECT, INSERT, UPDATE ON aura_ops.incident_notifications TO 'aura_ops_app'@'%';`
+  - `GRANT SELECT, INSERT ON aura_ops.notification_deliveries TO 'aura_ops_app'@'%';` (no `DELETE`, preserving delivery history).
+- **Rollback:** `alembic downgrade 0008_realtime_service_health` drops both tables and their indexes cleanly (`ALEMBIC_0009_DDL_OK` verified on SQLite).

@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from backend.app.core.config import get_settings
 from backend.app.core.security import Role, create_access_token
-from backend.app.main import create_app
+from tests.integration._isolated_db import isolated_app_client
 
 
 def _auth(role: Role, sub: str = "phase6-inttest") -> dict[str, str]:
@@ -24,8 +24,29 @@ def _auth(role: Role, sub: str = "phase6-inttest") -> dict[str, str]:
 
 @pytest.fixture(scope="module")
 def live_client() -> TestClient:
-    with TestClient(create_app()) as client:
+    from backend.app.models import Incident
+
+    with isolated_app_client() as (client, session_factory):
+        svcs = client.get("/api/v1/services", headers=_auth_header_seed()).json()["items"]
+        svc_id = next(s["service_id"] for s in svcs if s["name"] == "catalog-service")
+        with session_factory() as db:
+            db.add(
+                Incident(
+                    incident_key="AUTO-ISO-P6-SEED",
+                    title="Isolated Phase 6 AUTO_DETECTED Seed",
+                    severity="HIGH",
+                    status="OPEN",
+                    primary_service_id=svc_id,
+                    source="AUTO_DETECTED",
+                    is_baseline_known=False,
+                )
+            )
+            db.commit()
         yield client
+
+
+def _auth_header_seed() -> dict[str, str]:
+    return _auth(Role.VIEWER)
 
 
 def test_live_rca_analyze_real_incident_and_verify_persistence(live_client: TestClient) -> None:

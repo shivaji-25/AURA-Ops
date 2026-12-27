@@ -10,8 +10,8 @@ from sqlalchemy.exc import OperationalError
 from backend.app.core.config import get_settings
 from backend.app.core.security import Role, create_access_token
 from backend.app.database import get_session_factory
-from backend.app.main import create_app
 from backend.app.services import AuditService
+from tests.integration._isolated_db import isolated_app_client
 
 
 def _auth(role: Role, sub: str = "phase8-inttest") -> dict[str, str]:
@@ -27,9 +27,14 @@ def _auth(role: Role, sub: str = "phase8-inttest") -> dict[str, str]:
 
 
 @pytest.fixture(scope="module")
-def live_client() -> TestClient:
-    with TestClient(create_app()) as client:
-        yield client
+def live_env():
+    with isolated_app_client() as (client, session_factory):
+        yield client, session_factory
+
+
+@pytest.fixture(scope="module")
+def live_client(live_env) -> TestClient:
+    return live_env[0]
 
 
 def test_live_invariants_all_11_and_ro_db_isolation(live_client: TestClient) -> None:
@@ -74,7 +79,8 @@ def test_live_invariants_all_11_and_ro_db_isolation(live_client: TestClient) -> 
     assert r_sum.json()["total_evaluations"] >= 11
 
 
-def test_live_fixture_behavioral_anomaly_incident_persistence_and_audit(live_client: TestClient) -> None:
+def test_live_fixture_behavioral_anomaly_incident_persistence_and_audit(live_env) -> None:
+    live_client, iso_session_factory = live_env
     payload = {
         "workflow_ref": "BK-LIVE-FIXTURE-P8",
         "http_status": 200,
@@ -101,8 +107,8 @@ def test_live_fixture_behavioral_anomaly_incident_persistence_and_audit(live_cli
     assert r2.status_code == 200
     assert r2.json()["incident_id"] == b1["incident_id"]
 
-    # Audit hash chain remains intact after Phase 8 writes
-    sess = get_session_factory()()
+    # Isolated audit hash chain remains intact after Phase 8 writes
+    sess = iso_session_factory()
     try:
         ok, _, broken_id = AuditService(sess).verify_chain()
         assert ok is True and broken_id is None

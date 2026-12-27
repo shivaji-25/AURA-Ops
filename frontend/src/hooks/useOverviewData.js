@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../services/api';
 
-const SUMMARY_INTERVAL_MS = 10000; // KPIs, incidents, anomalies, pending approvals
-const METRICS_INTERVAL_MS = 15000; // Charts & matrix (Loki errors cached 30s server-side)
+const SUMMARY_INTERVAL_MS = 5000;  // 6 KPI cards & top 5 active incidents (SQL aggregates only)
+const METRICS_INTERVAL_MS = 15000; // 4 performance charts & service health matrix
 
 /**
  * Tiered System Overview polling hook (decoupled from 3s live health polling).
@@ -41,8 +41,8 @@ export function useOverviewData({
     summaryAbortRef.current = ctrl;
     try {
       const [sum, act] = await Promise.all([
-        api.overviewSummary({ signal: ctrl.signal }),
-        api.overviewActivity(8, { signal: ctrl.signal }),
+        api.overviewSummary(windowMinutes, { signal: ctrl.signal }),
+        api.overviewActivity(5, { signal: ctrl.signal }),
       ]);
       if (!mountedRef.current || ctrl.signal.aborted) return;
       setSummary(sum);
@@ -62,7 +62,7 @@ export function useOverviewData({
       if (summaryAbortRef.current === ctrl) summaryAbortRef.current = null;
       summaryInFlightRef.current = false;
     }
-  }, [enabled]);
+  }, [enabled, windowMinutes]);
 
   const fetchMetrics = useCallback(async ({ force = false, svc = service, win = windowMinutes } = {}) => {
     if (!enabled || authStoppedRef.current || !mountedRef.current) return;
@@ -102,7 +102,7 @@ export function useOverviewData({
   // Reset auth-stopped flag when re-enabled (e.g., after re-login)
   useEffect(() => {
     if (enabled) authStoppedRef.current = false;
-  }, [enabled]);
+  }, [enabled, windowMinutes]);
 
   // Summary & activity 10s timer
   useEffect(() => {

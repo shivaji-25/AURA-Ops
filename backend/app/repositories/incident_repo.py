@@ -8,12 +8,14 @@ from sqlalchemy.orm import Session
 
 from ..models.evidence import EvidenceReference
 from ..models.incident import Incident
+from ..models.remediation import RecoveryApproval
 from ..models.root_cause_candidate import RcaAnalysis
 from ..models.service import Service
 
 OPEN_LIFECYCLE_STATUSES = ("OPEN", "AWAITING_APPROVAL", "ESCALATED")
 ACTIVE_LIFECYCLE_STATUSES = ("OPEN", "INVESTIGATING", "AWAITING_APPROVAL", "REMEDIATING", "VERIFYING", "ESCALATED")
 RESOLVED_LIFECYCLE_STATUSES = ("RESOLVED", "CLOSED")
+EXCLUDED_TEST_SOURCES = ("MANUAL_TEST", "SIMULATED", "FIXTURE")
 
 _SORT_COLUMNS = {
     "incident_id": Incident.incident_id,
@@ -52,8 +54,18 @@ class IncidentRepository:
         q: str | None = None,
         start_utc: datetime | None = None,
         end_utc: datetime | None = None,
+        operational_only: bool = False,
+        linked_approval_only: bool = False,
+        critical_only: bool = False,
     ) -> list[Any]:
         filters: list[Any] = []
+        if operational_only:
+            filters.append(Incident.source.notin_(EXCLUDED_TEST_SOURCES))
+            filters.append(or_(Incident.created_by.is_(None), ~Incident.created_by.like("%-inttest")))
+        if linked_approval_only:
+            filters.append(Incident.incident_id.in_(select(RecoveryApproval.incident_id)))
+        if critical_only:
+            filters.append(Incident.severity == "CRITICAL")
         if status is not None and status != "ALL":
             if status == "ACTIVE":
                 filters.append(Incident.status.in_(ACTIVE_LIFECYCLE_STATUSES))
@@ -97,6 +109,9 @@ class IncidentRepository:
         q: str | None = None,
         start_utc: datetime | None = None,
         end_utc: datetime | None = None,
+        operational_only: bool = False,
+        linked_approval_only: bool = False,
+        critical_only: bool = False,
         sort_by: str = "started_at",
         sort_dir: str = "desc",
         limit: int = 50,
@@ -114,6 +129,9 @@ class IncidentRepository:
             q=q,
             start_utc=start_utc,
             end_utc=end_utc,
+            operational_only=operational_only,
+            linked_approval_only=linked_approval_only,
+            critical_only=critical_only,
         )
         if filters:
             stmt = stmt.where(*filters)
@@ -166,6 +184,9 @@ class IncidentRepository:
         q: str | None = None,
         start_utc: datetime | None = None,
         end_utc: datetime | None = None,
+        operational_only: bool = False,
+        linked_approval_only: bool = False,
+        critical_only: bool = False,
     ) -> dict[str, Any]:
         filters = self._build_filters(
             status=status,
@@ -175,6 +196,9 @@ class IncidentRepository:
             q=q,
             start_utc=start_utc,
             end_utc=end_utc,
+            operational_only=operational_only,
+            linked_approval_only=linked_approval_only,
+            critical_only=critical_only,
         )
         base_q = self.db.query(Incident)
         if filters:

@@ -11,7 +11,7 @@ from fastapi.responses import RedirectResponse, Response
 
 from .adapters import PrometheusAdapter
 from .api.deps import get_detection_engine, set_detection_scheduler, set_health_monitor, set_invariant_scheduler
-from .api.routes import anomalies, audit, auth, diagnostics, evidence, health, incidents, invariants, overview, rca, remediation, services, telemetry, users
+from .api.routes import anomalies, audit, auth, diagnostics, evidence, health, incidents, invariants, notifications, overview, rca, remediation, services, telemetry, users
 from .core.config import get_settings
 from .core.errors import register_exception_handlers
 from .core.logging import configure_logging, request_id_ctx
@@ -44,6 +44,7 @@ async def lifespan(_: FastAPI):
     if db_ok:
         # Idempotent registry sync on startup; never fails hard if Prometheus profile is off.
         session = get_session_factory()()
+        prom = None
         try:
             prom = PrometheusAdapter(
                 cfg.prometheus_url,
@@ -57,12 +58,15 @@ async def lifespan(_: FastAPI):
             session.rollback()
             logger.warning(f"Startup registry sync deferred: {type(exc).__name__}")
         finally:
+            if prom is not None:
+                prom.close()
             session.close()
     else:
         logger.warning(f"MySQL aura_ops unavailable at startup: {err}")
 
     def _scheduled_cycle():
         session = get_session_factory()()
+        prom = None
         try:
             prom = PrometheusAdapter(
                 cfg.prometheus_url,
@@ -79,6 +83,8 @@ async def lifespan(_: FastAPI):
                 principal=Principal(subject="detection-scheduler", role=Role.SYSTEM_AGENT),
             )
         finally:
+            if prom is not None:
+                prom.close()
             session.close()
 
     scheduler = DetectionScheduler(interval_sec=cfg.detection_interval_sec, cycle_fn=_scheduled_cycle)
@@ -89,6 +95,7 @@ async def lifespan(_: FastAPI):
     def _invariant_cycle():
         session = get_session_factory()()
         lock_acquired = False
+        prom = None
         try:
             lock_acquired = try_acquire_db_lock(session)
             if not lock_acquired:
@@ -146,6 +153,8 @@ async def lifespan(_: FastAPI):
                 "insufficient_count": insuff_cnt,
             }
         finally:
+            if prom is not None:
+                prom.close()
             if lock_acquired:
                 release_db_lock(session)
             session.close()
@@ -273,6 +282,7 @@ def create_app() -> FastAPI:
     app.include_router(diagnostics.router, prefix=cfg.api_v1_prefix)
     app.include_router(invariants.router, prefix=cfg.api_v1_prefix)
     app.include_router(remediation.router, prefix=cfg.api_v1_prefix)
+    app.include_router(notifications.router, prefix=cfg.api_v1_prefix)
 
     return app
 

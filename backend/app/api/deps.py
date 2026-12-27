@@ -17,11 +17,15 @@ from ..services import (
     AuditService,
     DetectionScheduler,
     DiagnosticsService,
+    DisabledEmailTransport,
     EvidenceService,
     HealthMonitorConfig,
     IncidentService,
+    IncidentWorkflowService,
     InvariantScheduler,
     InvariantService,
+    LocalTestEmailTransport,
+    NotificationService,
     RcaService,
     RealtimeHealthMonitor,
     RemediationService,
@@ -30,29 +34,44 @@ from ..services import (
 )
 
 
+@lru_cache(maxsize=8)
+def _cached_prometheus_adapter(url: str, timeout_sec: float, max_retries: int) -> PrometheusAdapter:
+    return PrometheusAdapter(url, timeout_sec=timeout_sec, max_retries=max_retries)
+
+
+@lru_cache(maxsize=8)
+def _cached_loki_adapter(url: str, timeout_sec: float, max_retries: int, max_limit: int) -> LokiAdapter:
+    return LokiAdapter(url, timeout_sec=timeout_sec, max_retries=max_retries, max_limit=max_limit)
+
+
+@lru_cache(maxsize=8)
+def _cached_tempo_adapter(url: str, timeout_sec: float, max_retries: int, max_limit: int) -> TempoAdapter:
+    return TempoAdapter(url, timeout_sec=timeout_sec, max_retries=max_retries, max_limit=max_limit)
+
+
 def get_prometheus_adapter(cfg: Settings = Depends(get_settings)) -> PrometheusAdapter:
-    return PrometheusAdapter(
+    return _cached_prometheus_adapter(
         cfg.prometheus_url,
-        timeout_sec=cfg.telemetry_timeout_sec,
-        max_retries=cfg.telemetry_max_retries,
+        cfg.telemetry_timeout_sec,
+        cfg.telemetry_max_retries,
     )
 
 
 def get_loki_adapter(cfg: Settings = Depends(get_settings)) -> LokiAdapter:
-    return LokiAdapter(
+    return _cached_loki_adapter(
         cfg.loki_url,
-        timeout_sec=cfg.telemetry_timeout_sec,
-        max_retries=cfg.telemetry_max_retries,
-        max_limit=cfg.telemetry_max_log_limit,
+        cfg.telemetry_timeout_sec,
+        cfg.telemetry_max_retries,
+        cfg.telemetry_max_log_limit,
     )
 
 
 def get_tempo_adapter(cfg: Settings = Depends(get_settings)) -> TempoAdapter:
-    return TempoAdapter(
+    return _cached_tempo_adapter(
         cfg.tempo_url,
-        timeout_sec=cfg.telemetry_timeout_sec,
-        max_retries=cfg.telemetry_max_retries,
-        max_limit=cfg.telemetry_max_trace_limit,
+        cfg.telemetry_timeout_sec,
+        cfg.telemetry_max_retries,
+        cfg.telemetry_max_trace_limit,
     )
 
 
@@ -210,17 +229,38 @@ def get_health_monitor() -> RealtimeHealthMonitor:
     return _health_monitor_singleton
 
 
-def get_ro_evidence_adapter(cfg: Settings = Depends(get_settings)):
+@lru_cache(maxsize=4)
+def _cached_ro_evidence_adapter(
+    enabled: bool,
+    host: str,
+    port: int,
+    username: str,
+    password: str,
+    database: str,
+    query_timeout_seconds: int,
+):
     from ..invariants import ReadOnlyEvidenceDbAdapter
 
     return ReadOnlyEvidenceDbAdapter(
-        enabled=cfg.aura_ro_evidence_enabled,
-        host=cfg.aura_ro_db_host,
-        port=cfg.aura_ro_db_port,
-        username=cfg.aura_ro_db_username,
-        password=cfg.aura_ro_db_password,
-        database=cfg.aura_ro_db_name,
-        query_timeout_seconds=cfg.aura_ro_query_timeout_seconds,
+        enabled=enabled,
+        host=host,
+        port=port,
+        username=username,
+        password=password,
+        database=database,
+        query_timeout_seconds=query_timeout_seconds,
+    )
+
+
+def get_ro_evidence_adapter(cfg: Settings = Depends(get_settings)):
+    return _cached_ro_evidence_adapter(
+        cfg.aura_ro_evidence_enabled,
+        cfg.aura_ro_db_host,
+        cfg.aura_ro_db_port,
+        cfg.aura_ro_db_username,
+        cfg.aura_ro_db_password,
+        cfg.aura_ro_db_name,
+        cfg.aura_ro_query_timeout_seconds,
     )
 
 
@@ -265,6 +305,27 @@ def get_invariant_service(
     )
 
 
+_local_test_email_singleton = LocalTestEmailTransport()
+
+
+def get_email_transport(cfg: Settings = Depends(get_settings)):
+    if cfg.notification_email_mode == "local_test":
+        return _local_test_email_singleton
+    return DisabledEmailTransport()
+
+
+def get_notification_service(
+    db: Session = Depends(get_db),
+    cfg: Settings = Depends(get_settings),
+) -> NotificationService:
+    return NotificationService(
+        db,
+        email_transport=get_email_transport(cfg),
+        max_retries=cfg.notification_max_retries,
+        escalation_minutes=cfg.notification_escalation_minutes,
+    )
+
+
 def get_remediation_service(
     db: Session = Depends(get_db),
     graph: ServiceDependencyGraph = Depends(get_dependency_graph),
@@ -272,7 +333,31 @@ def get_remediation_service(
     return RemediationService(db, graph=graph)
 
 
+def get_incident_workflow_service(
+    db: Session = Depends(get_db),
+    cfg: Settings = Depends(get_settings),
+    notifications: NotificationService = Depends(get_notification_service),
+    rca_service: RcaService = Depends(get_rca_service),
+    diagnostics_service: DiagnosticsService = Depends(get_diagnostics_service),
+    remediation_service: RemediationService = Depends(get_remediation_service),
+) -> IncidentWorkflowService:
+    standing = frozenset(
+        x.strip() for x in cfg.standing_approved_low_risk_actions.split(",") if x.strip()
+    )
+    return IncidentWorkflowService(
+        db,
+        notifications=notifications,
+        rca_service=rca_service,
+        diagnostics_service=diagnostics_service,
+        remediation_service=remediation_service,
+        auto_low_risk_enabled=cfg.auto_low_risk_simulation_enabled,
+        standing_approved_actions=standing,
+    )
+
+
 require_viewer = require_roles(Role.VIEWER, Role.OPERATOR, Role.APPROVER, Role.ADMIN, Role.SYSTEM_AGENT)
-require_operator = require_roles(Role.OPERATOR, Role.APPROVER, Role.ADMIN, Role.SYSTEM_AGENT)
-require_approver = require_roles(Role.APPROVER, Role.ADMIN)
+require_monitoring_reader = require_roles(Role.VIEWER, Role.OPERATOR, Role.ADMIN, Role.SYSTEM_AGENT)
+require_remediation_reader = require_roles(Role.OPERATOR, Role.APPROVER, Role.ADMIN, Role.SYSTEM_AGENT)
+require_operator = require_roles(Role.OPERATOR, Role.SYSTEM_AGENT)
+require_approver = require_roles(Role.APPROVER)
 require_admin = require_roles(Role.ADMIN)

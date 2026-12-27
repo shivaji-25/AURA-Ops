@@ -4,11 +4,19 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import PlainTextResponse
 
-from ...core.security import Principal
+from ...core.security import Principal, Role
+from ...models.remediation import RecoveryApproval
 from ...schemas.common import PaginatedResponse
+from ...schemas.responses import (
+    IncidentDetailsResponse,
+    IncidentListResponse,
+    IncidentsSummaryResponse,
+    IncidentTelemetryResponse,
+    IncidentTimelineResponse,
+)
 from ...schemas.evidence import EvidenceCreateRequest, EvidenceDto
 from ...schemas.incident import (
     IncidentCreateRequest,
@@ -22,7 +30,22 @@ from ..deps import get_evidence_service, get_incident_service, get_telemetry_ser
 router = APIRouter(prefix="/incidents", tags=["incidents"])
 
 
-@router.get("/summary", summary="Full-dataset incident KPI summary and chart distributions")
+def _ensure_incident_scope(svc: IncidentService, principal: Principal, incident_id: int):
+    inc = svc.get_incident(incident_id)
+    if principal.role == Role.APPROVER:
+        linked = (
+            svc.db.query(RecoveryApproval.approval_id)
+            .filter(RecoveryApproval.incident_id == incident_id)
+            .first()
+        )
+        if linked is None:
+            raise HTTPException(status_code=404, detail=f"Incident {incident_id} not found.")
+    elif principal.role == Role.ADMIN and inc.severity != "CRITICAL":
+        raise HTTPException(status_code=404, detail=f"Incident {incident_id} not found.")
+    return inc
+
+
+@router.get("/summary", response_model=IncidentsSummaryResponse, summary="Full-dataset incident KPI summary and chart distributions")
 def get_incidents_summary(
     status_filter: str | None = Query(default=None, alias="status"),
     severity: str | None = Query(default=None),
@@ -31,7 +54,8 @@ def get_incidents_summary(
     q: str | None = Query(default=None, max_length=128),
     start_utc: datetime | None = Query(default=None),
     end_utc: datetime | None = Query(default=None),
-    _: Principal = Depends(require_viewer),
+    operational_only: bool = Query(default=False, description="When true, exclude MANUAL_TEST, SIMULATED, FIXTURE, and integration-test artifacts."),
+    principal: Principal = Depends(require_viewer),
     svc: IncidentService = Depends(get_incident_service),
 ) -> dict[str, Any]:
     return svc.get_summary(
@@ -42,10 +66,13 @@ def get_incidents_summary(
         q=q,
         start_utc=start_utc,
         end_utc=end_utc,
+        operational_only=operational_only,
+        linked_approval_only=principal.role == Role.APPROVER,
+        critical_only=principal.role == Role.ADMIN,
     )
 
 
-@router.get("/export", summary="Export filtered incidents as CSV (formula-injection safe)")
+@router.get("/export", response_class=PlainTextResponse, summary="Export filtered incidents as CSV (formula-injection safe)")
 def export_incidents_csv(
     status_filter: str | None = Query(default=None, alias="status"),
     severity: str | None = Query(default=None),
@@ -54,7 +81,8 @@ def export_incidents_csv(
     q: str | None = Query(default=None, max_length=128),
     start_utc: datetime | None = Query(default=None),
     end_utc: datetime | None = Query(default=None),
-    _: Principal = Depends(require_viewer),
+    operational_only: bool = Query(default=False, description="When true, exclude MANUAL_TEST, SIMULATED, FIXTURE, and integration-test artifacts."),
+    principal: Principal = Depends(require_viewer),
     svc: IncidentService = Depends(get_incident_service),
 ) -> PlainTextResponse:
     csv_text = svc.export_csv(
@@ -65,6 +93,9 @@ def export_incidents_csv(
         q=q,
         start_utc=start_utc,
         end_utc=end_utc,
+        operational_only=operational_only,
+        linked_approval_only=principal.role == Role.APPROVER,
+        critical_only=principal.role == Role.ADMIN,
     )
     return PlainTextResponse(
         content=csv_text,
@@ -82,7 +113,7 @@ def create_incident(
     return IncidentDto.model_validate(svc.create_incident(req, principal=principal))
 
 
-@router.get("", summary="List incidents with filtering, search, sorting & pagination")
+@router.get("", response_model=IncidentListResponse, summary="List incidents with filtering, search, sorting & pagination")
 def list_incidents(
     status_filter: str | None = Query(default=None, alias="status"),
     severity: str | None = Query(default=None),
@@ -92,11 +123,12 @@ def list_incidents(
     q: str | None = Query(default=None, max_length=128),
     start_utc: datetime | None = Query(default=None),
     end_utc: datetime | None = Query(default=None),
+    operational_only: bool = Query(default=False, description="When true, exclude MANUAL_TEST, SIMULATED, FIXTURE, and integration-test artifacts."),
     sort_by: str = Query(default="started_at"),
     sort_dir: str = Query(default="desc"),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
-    _: Principal = Depends(require_viewer),
+    principal: Principal = Depends(require_viewer),
     svc: IncidentService = Depends(get_incident_service),
 ) -> dict[str, Any]:
     items, total = svc.list_incidents_enriched(
@@ -108,6 +140,9 @@ def list_incidents(
         q=q,
         start_utc=start_utc,
         end_utc=end_utc,
+        operational_only=operational_only,
+        linked_approval_only=principal.role == Role.APPROVER,
+        critical_only=principal.role == Role.ADMIN,
         sort_by=sort_by,
         sort_dir=sort_dir,
         limit=limit,
@@ -116,32 +151,34 @@ def list_incidents(
     return {"items": items, "total": total, "limit": limit, "offset": offset}
 
 
-@router.get("/{incident_id}/timeline", summary="Get chronological incident timeline")
+@router.get("/{incident_id}/timeline", response_model=IncidentTimelineResponse, summary="Get chronological incident timeline")
 def get_incident_timeline(
     incident_id: int,
-    _: Principal = Depends(require_viewer),
+    principal: Principal = Depends(require_viewer),
     svc: IncidentService = Depends(get_incident_service),
 ) -> dict[str, Any]:
+    _ensure_incident_scope(svc, principal, incident_id)
     return svc.get_timeline(incident_id)
 
 
-@router.get("/{incident_id}/details", summary="Get full 13-tab incident context payload")
+@router.get("/{incident_id}/details", response_model=IncidentDetailsResponse, summary="Get full 13-tab incident context payload")
 def get_incident_details(
     incident_id: int,
-    _: Principal = Depends(require_viewer),
+    principal: Principal = Depends(require_viewer),
     svc: IncidentService = Depends(get_incident_service),
 ) -> dict[str, Any]:
+    _ensure_incident_scope(svc, principal, incident_id)
     return svc.get_incident_details(incident_id)
 
 
-@router.get("/{incident_id}/telemetry", summary="On-demand Prometheus, redacted Loki, and Tempo context for an incident")
+@router.get("/{incident_id}/telemetry", response_model=IncidentTelemetryResponse, summary="On-demand Prometheus, redacted Loki, and Tempo context for an incident")
 def get_incident_telemetry(
     incident_id: int,
-    _: Principal = Depends(require_viewer),
+    principal: Principal = Depends(require_viewer),
     svc: IncidentService = Depends(get_incident_service),
     telemetry: TelemetryService = Depends(get_telemetry_service),
 ) -> dict[str, Any]:
-    inc = svc.get_incident(incident_id)
+    inc = _ensure_incident_scope(svc, principal, incident_id)
     svc_names, _, _ = svc.repo.batch_enrichment_maps([incident_id])
     svc_name = svc_names.get(inc.primary_service_id) if inc.primary_service_id else None
     has_prom = svc_name not in (None, "frontend", "mysql-db")
@@ -219,10 +256,10 @@ def get_incident_telemetry(
 @router.get("/{incident_id}", response_model=IncidentDto, summary="Get single incident detail")
 def get_incident(
     incident_id: int,
-    _: Principal = Depends(require_viewer),
+    principal: Principal = Depends(require_viewer),
     svc: IncidentService = Depends(get_incident_service),
 ) -> IncidentDto:
-    return IncidentDto.model_validate(svc.get_incident(incident_id))
+    return IncidentDto.model_validate(_ensure_incident_scope(svc, principal, incident_id))
 
 
 @router.patch("/{incident_id}", response_model=IncidentDto, summary="Update incident metadata or status")
@@ -257,11 +294,11 @@ def list_incident_evidence(
     incident_id: int,
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
-    _: Principal = Depends(require_viewer),
+    principal: Principal = Depends(require_viewer),
     inc_svc: IncidentService = Depends(get_incident_service),
     ev_svc: EvidenceService = Depends(get_evidence_service),
 ) -> PaginatedResponse[EvidenceDto]:
-    inc_svc.get_incident(incident_id)
+    _ensure_incident_scope(inc_svc, principal, incident_id)
     items, total = ev_svc.list_evidence(incident_id=incident_id, limit=limit, offset=offset)
     return PaginatedResponse(
         items=[EvidenceDto.model_validate(i) for i in items],

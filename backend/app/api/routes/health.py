@@ -5,15 +5,16 @@ from fastapi import APIRouter, Depends, Response, status
 from ...core.config import Settings, get_settings
 from ...database import ping_database
 from ...schemas.common import DependencyStatus, HealthResponse
+from ...schemas.responses import LivenessResponse
 from ...services import TelemetryService
 from ..deps import get_telemetry_service
 
 router = APIRouter(tags=["health"])
 
 
-@router.get("/health/live", summary="Backend process liveness probe")
-def liveness(cfg: Settings = Depends(get_settings)) -> dict[str, str]:
-    return {"status": "ok", "version": cfg.app_version, "service": cfg.app_name}
+@router.get("/health/live", response_model=LivenessResponse, summary="Backend process liveness probe")
+def liveness(cfg: Settings = Depends(get_settings)) -> LivenessResponse:
+    return LivenessResponse(status="ok", version=cfg.app_version, service=cfg.app_name)
 
 
 @router.get("/health", response_model=HealthResponse, summary="Liveness and dependency readiness")

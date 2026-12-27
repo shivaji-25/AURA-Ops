@@ -1,9 +1,10 @@
 # AURA-Ops — Project Context
 
 > **Research Title:** *AURA-Ops — Active Uncertainty-Guided Root-Cause Analysis and Verified Remediation in Self-Healing Cloud Applications*  
-> **Phase:** Phases 0–12F Complete (authorized scope; ready for Phase 13 approval)  
+> **Phase:** Phases 0–12F Complete + Phase 13 Core Recovery Workflow `[0.13.0]` (`SIMULATION_ONLY`; migration `0009` & real recovery approval pending)  
 > **Target System:** `MyCineBook/` (existing movie ticket booking microservices application)  
-> **Last Updated:** 2026-12-26  
+> **Last Updated:** 2026-12-27  
+> **Note:** Latest verified backend/API/audit-lock state is tracked in [BACKEND_COMPLETE_AUDIT.md](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/docs/BACKEND_COMPLETE_AUDIT.md) and [COMPLETE_REAL_DATA_INTEGRATION_REPORT.md](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/docs/COMPLETE_REAL_DATA_INTEGRATION_REPORT.md).
 > **Repository Baseline:** GitHub `origin/main` at commit `bc5a4e9` (`MyCineBook` linked via `.gitmodules`); local 4-page PDF report `docs/AURA-Ops_Project_Completion_Report_Phase_0_to_12C.pdf`
 
 ---

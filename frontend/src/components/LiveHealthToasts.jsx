@@ -54,10 +54,10 @@ export function LiveHealthToasts({ notifications = [], onDismiss, onOpenIncident
                 {n.incident_id != null && onOpenIncident && (
                   <button
                     className="btn btn-sm"
-                    style={{ marginTop: 6 }}
+                    style={isDown ? { marginTop: 6, background: '#16a34a', borderColor: '#16a34a', color: '#fff' } : { marginTop: 6 }}
                     onClick={() => onOpenIncident(n.incident_id)}
                   >
-                    View Incident {n.incident_key || `#${n.incident_id}`}
+                    {isDown ? `View & Resolve ${n.incident_key || `#${n.incident_id}`}` : `View Incident ${n.incident_key || `#${n.incident_id}`}`}
                   </button>
                 )}
               </div>

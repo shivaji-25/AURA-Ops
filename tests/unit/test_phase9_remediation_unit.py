@@ -194,7 +194,8 @@ def test_end_to_end_api_workflow_rbac_idempotency_and_audit() -> None:
     tok_ap = {"Authorization": f"Bearer {create_access_token('approver1', Role.APPROVER, secret=TEST_SECRET)}"}
 
     assert client.get("/api/v1/remediation/actions").status_code == 401
-    assert len(client.get("/api/v1/remediation/actions", headers=tok_v).json()) == 9
+    assert client.get("/api/v1/remediation/actions", headers=tok_v).status_code == 403
+    assert len(client.get("/api/v1/remediation/actions", headers=tok_op).json()) == 9
     assert client.post(f"/api/v1/remediation/recommend/{inc_id}", json={}, headers=tok_v).status_code == 403
 
     r_rec = client.post(
@@ -230,3 +231,10 @@ def test_end_to_end_api_workflow_rbac_idempotency_and_audit() -> None:
         assert ok is True and broken is None
     finally:
         db2.close()
+
+    # operational_only=true excludes records linked to MANUAL_TEST/SIMULATED/FIXTURE incidents
+    assert len(client.get("/api/v1/remediation/recommendations", headers=tok_op).json()) == 1
+    assert len(client.get("/api/v1/remediation/recommendations?operational_only=true", headers=tok_op).json()) == 0
+    assert len(client.get("/api/v1/approvals?operational_only=true", headers=tok_op).json()) == 0
+    assert len(client.get("/api/v1/verification/executions", headers=tok_op).json()) == 1
+    assert len(client.get("/api/v1/verification/executions?operational_only=true", headers=tok_op).json()) == 0

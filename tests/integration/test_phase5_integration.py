@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from backend.app.core.config import get_settings
 from backend.app.core.security import Role, create_access_token
-from backend.app.main import create_app
+from tests.integration._isolated_db import isolated_app_client
 
 
 def _auth(role: Role, sub: str = "phase5-inttest") -> dict[str, str]:
@@ -25,8 +25,8 @@ def _auth(role: Role, sub: str = "phase5-inttest") -> dict[str, str]:
 
 
 @pytest.fixture(scope="module")
-def live_client() -> TestClient:
-    with TestClient(create_app()) as client:
+def live_client():
+    with isolated_app_client() as (client, _session_factory):
         yield client
 
 

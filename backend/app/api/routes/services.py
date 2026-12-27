@@ -8,12 +8,20 @@ import time
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from ...core.security import Principal
 from ...models import Anomaly, AuditEvent, Incident
 from ...schemas.common import PaginatedResponse
+from ...schemas.responses import (
+    LiveHealthSnapshotResponse,
+    ServiceFullDetailsResponse,
+    ServiceHealthHistoryResponse,
+    ServicesHealthSummaryResponse,
+    ServicesSyncResponse,
+    SingleServiceHealthResponse,
+)
 from ...schemas.service import (
     ServiceDetailDto,
     ServiceDto,
@@ -21,9 +29,10 @@ from ...schemas.service import (
     ServiceUpdateRequest,
 )
 from ...services import RealtimeHealthMonitor, ServiceRegistryService, TelemetryService
+from ...services.overview_service import _EXCLUDED_TEST_SOURCES, _OPEN_INCIDENT_STATUSES
 from ...services.service_health_engine import evaluate_service_health
 from ...services.telemetry_service import _step_for_window
-from ..deps import get_db, get_health_monitor, get_service_registry, get_telemetry_service, require_admin, require_viewer
+from ..deps import get_db, get_health_monitor, get_service_registry, get_telemetry_service, require_admin, require_monitoring_reader
 
 router = APIRouter(prefix="/services", tags=["services"])
 
@@ -34,7 +43,7 @@ _svc_summary_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
 @router.get("", response_model=PaginatedResponse[ServiceDto], summary="List registered CineBook services")
 def list_services(
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_monitoring_reader),
     registry: ServiceRegistryService = Depends(get_service_registry),
 ) -> PaginatedResponse[ServiceDto]:
     items = [ServiceDto.model_validate(s) for s in registry.list_services()]
@@ -43,23 +52,23 @@ def list_services(
 
 @router.get("/graph", response_model=ServiceGraphDto, summary="Get verified CineBook service dependency graph")
 def get_service_graph(
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_monitoring_reader),
     registry: ServiceRegistryService = Depends(get_service_registry),
 ) -> ServiceGraphDto:
     return registry.get_graph()
 
 
-@router.get("/health/live", summary="Lightweight cached real-time service health snapshot")
+@router.get("/health/live", response_model=LiveHealthSnapshotResponse, summary="Lightweight cached real-time service health snapshot")
 def get_services_health_live(
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_monitoring_reader),
     monitor: RealtimeHealthMonitor = Depends(get_health_monitor),
 ) -> dict[str, Any]:
     return monitor.get_snapshot()
 
 
-@router.get("/health/summary", summary="Dynamic Service Health summary with grouped Prometheus metrics and freshness")
+@router.get("/health/summary", response_model=ServicesHealthSummaryResponse, summary="Dynamic Service Health summary with grouped Prometheus metrics and freshness")
 def get_services_health_summary(
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_monitoring_reader),
     registry: ServiceRegistryService = Depends(get_service_registry),
     telemetry: TelemetryService = Depends(get_telemetry_service),
     db: Session = Depends(get_db),
@@ -108,7 +117,11 @@ def get_services_health_summary(
 
     inc_counts = dict(
         db.query(Incident.primary_service_id, func.count(Incident.incident_id))
-        .filter(Incident.status == "OPEN")
+        .filter(
+            Incident.status.in_(_OPEN_INCIDENT_STATUSES),
+            Incident.source.notin_(_EXCLUDED_TEST_SOURCES),
+            or_(Incident.created_by.is_(None), ~Incident.created_by.like("%-inttest")),
+        )
         .group_by(Incident.primary_service_id)
         .all()
     )
@@ -164,6 +177,13 @@ def get_services_health_summary(
         else:
             counts["unknown"] += 1
 
+        explanation = ev_health.explanation
+        if not has_exp:
+            explanation = (
+                "No Prometheus exporter configured for this component; Prometheus-only status is UNKNOWN. "
+                "Direct HTTP/MySQL probe status is reported via /api/v1/services/health/live."
+            )
+
         items.append(
             {
                 "service_id": s.service_id,
@@ -175,7 +195,7 @@ def get_services_health_summary(
                 "criticality_tier": s.criticality_tier,
                 "health_status": ev_health.status,
                 "freshness": ev_health.freshness,
-                "explanation": ev_health.explanation,
+                "explanation": explanation,
                 "available_evidence": ev_health.available_evidence,
                 "missing_evidence": ev_health.missing_evidence,
                 "cpu_pct": cpu_pct,
@@ -237,10 +257,10 @@ def _load_service_health_history(db: Session, service_id: int, limit: int = 30) 
     return out
 
 
-@router.get("/{service_id}/health", summary="Lightweight live health snapshot for a single service")
+@router.get("/{service_id}/health", response_model=SingleServiceHealthResponse, summary="Lightweight live health snapshot for a single service")
 def get_single_service_health(
     service_id: int,
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_monitoring_reader),
     registry: ServiceRegistryService = Depends(get_service_registry),
     monitor: RealtimeHealthMonitor = Depends(get_health_monitor),
 ) -> dict[str, Any]:
@@ -269,11 +289,11 @@ def get_single_service_health(
     }
 
 
-@router.get("/{service_id}/history", summary="Persisted health status transitions and scrape availability for a service")
+@router.get("/{service_id}/history", response_model=ServiceHealthHistoryResponse, summary="Persisted health status transitions and scrape availability for a service")
 def get_service_health_history(
     service_id: int,
     limit: int = Query(default=30, ge=1, le=100),
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_monitoring_reader),
     registry: ServiceRegistryService = Depends(get_service_registry),
     monitor: RealtimeHealthMonitor = Depends(get_health_monitor),
     db: Session = Depends(get_db),
@@ -293,11 +313,11 @@ def get_service_health_history(
     }
 
 
-@router.get("/{service_id}/details", summary="Full 8-tab Service Health detail payload")
+@router.get("/{service_id}/details", response_model=ServiceFullDetailsResponse, summary="Full 8-tab Service Health detail payload")
 def get_service_full_details(
     service_id: int,
     window_minutes: int = Query(default=15, ge=5, le=1440),
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_monitoring_reader),
     registry: ServiceRegistryService = Depends(get_service_registry),
     telemetry: TelemetryService = Depends(get_telemetry_service),
     monitor: RealtimeHealthMonitor = Depends(get_health_monitor),
@@ -399,7 +419,7 @@ def get_service_full_details(
     }
 
 
-@router.post("/sync", summary="Idempotently synchronize verified CineBook services & live health")
+@router.post("/sync", response_model=ServicesSyncResponse, summary="Idempotently synchronize verified CineBook services & live health")
 def sync_services(
     refresh_health: bool = True,
     _: Principal = Depends(require_admin),
@@ -411,7 +431,7 @@ def sync_services(
 @router.get("/{service_id}", response_model=ServiceDetailDto, summary="Get single service details and neighbors")
 def get_service(
     service_id: int,
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_monitoring_reader),
     registry: ServiceRegistryService = Depends(get_service_registry),
 ) -> ServiceDetailDto:
     return registry.get_service_detail(service_id)

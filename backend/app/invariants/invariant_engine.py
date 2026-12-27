@@ -73,11 +73,27 @@ class InvariantEvaluationEngine:
         # 3. Precondition check (only evaluate if workflow precondition applies)
         if invariant.precondition_field:
             if invariant.precondition_field not in obs.data:
+                if obs.external_ref and obs.external_ref.startswith("ro_db://aura_ops_ro_views/"):
+                    reason_text = (
+                        "Approved read-only evidence view requires additional correlation data "
+                        "(not treated as PASSED or FAILED)."
+                    )
+                elif obs.external_ref and obs.external_ref.endswith("#empty"):
+                    reason_text = (
+                        "Approved read-only evidence view returned no eligible CineBook workflow rows "
+                        "(not treated as PASSED or FAILED)."
+                    )
+                elif obs.external_ref and obs.external_ref.startswith("ro_db://unavailable/"):
+                    reason_text = "Read-only evidence database temporarily unavailable (not treated as PASSED or FAILED)."
+                elif obs.external_ref and obs.external_ref.startswith("blocked://"):
+                    reason_text = "Required workflow evidence unavailable (RO DB view approval required)."
+                else:
+                    reason_text = "Required workflow evidence unavailable (not treated as PASSED or FAILED)."
                 return self._build(
                     uid, invariant, obs, EvaluationStatus.INSUFFICIENT_EVIDENCE, None,
                     expected_desc,
                     f"Precondition field '{invariant.precondition_field}' missing.",
-                    "Required workflow evidence unavailable (e.g., RO DB view not approved).",
+                    reason_text,
                     "MISSING", ev_refs, 0, now, t0, False,
                 )
             if not bool(obs.data[invariant.precondition_field]):

@@ -181,7 +181,7 @@ export function InvariantsPage({
   const [searchText, setSearchText] = useState('');
   const [detailItem, setDetailItem] = useState(null);
 
-  const canEvaluate = ['OPERATOR', 'APPROVER', 'ADMIN', 'SYSTEM_AGENT'].includes(String(userRole).toUpperCase());
+  const canEvaluate = ['OPERATOR', 'ADMIN', 'SYSTEM_AGENT'].includes(String(userRole).toUpperCase());
 
   const latestByCode = useMemo(() => {
     const map = {};

@@ -4,6 +4,7 @@ from .diagnostic import DiagnosticSession, ProbeExecution
 from .evidence import EvidenceReference
 from .incident import Incident
 from .invariant import BehavioralInvariant, InvariantEvaluation
+from .notification import IncidentNotification, NotificationDelivery
 from .remediation import RecoveryApproval, RecoveryExecution, RecoveryVerification, RemediationAction
 from .root_cause_candidate import RcaAnalysis, RootCauseCandidate
 from .service import Service
@@ -21,6 +22,8 @@ __all__ = [
     "ProbeExecution",
     "BehavioralInvariant",
     "InvariantEvaluation",
+    "IncidentNotification",
+    "NotificationDelivery",
     "RemediationAction",
     "RecoveryApproval",
     "RecoveryExecution",

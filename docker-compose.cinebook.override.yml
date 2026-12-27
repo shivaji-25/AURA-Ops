@@ -13,6 +13,7 @@ services:
       - "3307:3306"
     command:
       - "--innodb-buffer-pool-size=128M"
+    mem_limit: 768m
 
   api-gateway:
     build:
@@ -46,6 +47,7 @@ services:
       - OTEL_INSTRUMENTATION_LOGBACK_MDC_ENABLED=true
       - LOGGING_PATTERN_LEVEL=%5p [trace_id=%X{trace_id:-} span_id=%X{span_id:-}]
       - JAVA_TOOL_OPTIONS=-javaagent:/otel/opentelemetry-javaagent.jar -Xms64m -Xmx320m
+    mem_limit: 512m
 
   auth-service:
     build:
@@ -75,6 +77,7 @@ services:
       - OTEL_INSTRUMENTATION_LOGBACK_MDC_ENABLED=true
       - LOGGING_PATTERN_LEVEL=%5p [trace_id=%X{trace_id:-} span_id=%X{span_id:-}]
       - JAVA_TOOL_OPTIONS=-javaagent:/otel/opentelemetry-javaagent.jar -Xms64m -Xmx320m
+    mem_limit: 512m
 
   catalog-service:
     build:
@@ -104,6 +107,7 @@ services:
       - OTEL_INSTRUMENTATION_LOGBACK_MDC_ENABLED=true
       - LOGGING_PATTERN_LEVEL=%5p [trace_id=%X{trace_id:-} span_id=%X{span_id:-}]
       - JAVA_TOOL_OPTIONS=-javaagent:/otel/opentelemetry-javaagent.jar -Xms64m -Xmx320m
+    mem_limit: 512m
 
   booking-service:
     build:
@@ -134,6 +138,7 @@ services:
       - OTEL_INSTRUMENTATION_LOGBACK_MDC_ENABLED=true
       - LOGGING_PATTERN_LEVEL=%5p [trace_id=%X{trace_id:-} span_id=%X{span_id:-}]
       - JAVA_TOOL_OPTIONS=-javaagent:/otel/opentelemetry-javaagent.jar -Xms64m -Xmx320m
+    mem_limit: 512m
 
   payment-service:
     build:
@@ -163,6 +168,7 @@ services:
       - OTEL_INSTRUMENTATION_LOGBACK_MDC_ENABLED=true
       - LOGGING_PATTERN_LEVEL=%5p [trace_id=%X{trace_id:-} span_id=%X{span_id:-}]
       - JAVA_TOOL_OPTIONS=-javaagent:/otel/opentelemetry-javaagent.jar -Xms64m -Xmx320m
+    mem_limit: 512m
 
   notification-service:
     ports: !override []
@@ -192,6 +198,7 @@ services:
       - OTEL_INSTRUMENTATION_LOGBACK_MDC_ENABLED=true
       - LOGGING_PATTERN_LEVEL=%5p [trace_id=%X{trace_id:-} span_id=%X{span_id:-}]
       - JAVA_TOOL_OPTIONS=-javaagent:/otel/opentelemetry-javaagent.jar -Xms64m -Xmx256m
+    mem_limit: 384m
 
   admin-service:
     build:
@@ -223,8 +230,10 @@ services:
       - OTEL_INSTRUMENTATION_LOGBACK_MDC_ENABLED=true
       - LOGGING_PATTERN_LEVEL=%5p [trace_id=%X{trace_id:-} span_id=%X{span_id:-}]
       - JAVA_TOOL_OPTIONS=-javaagent:/otel/opentelemetry-javaagent.jar -Xms64m -Xmx320m
+    mem_limit: 512m
 
   frontend:
     build:
       args:
         VITE_API_BASE_URL: http://localhost:8080
+    mem_limit: 64m

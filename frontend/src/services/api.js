@@ -86,7 +86,8 @@ export const api = {
   updateUser: (userId, payload) => request(`/api/v1/users/${userId}`, { method: 'PATCH', body: JSON.stringify(payload) }),
 
   // Services & Overview
-  overviewSummary: (opts = {}) => request('/api/v1/overview/summary', opts),
+  overviewSummary: (windowMinutes = 15, opts = {}) =>
+    request(`/api/v1/overview/summary?window_minutes=${encodeURIComponent(windowMinutes)}`, opts),
   overviewActivity: (limit = 8, opts = {}) => request(`/api/v1/overview/activity?limit=${limit}`, opts),
   services: () => request('/api/v1/services'),
   servicesHealthLive: (opts = {}) => request('/api/v1/services/health/live', opts),
@@ -229,6 +230,7 @@ export const api = {
   },
   rcaIncidentContext: (incidentId, opts = {}) => request(`/api/v1/rca/incidents/${incidentId}/context`, opts),
   rcaHistory: (incidentId, opts = {}) => request(`/api/v1/rca/incidents/${incidentId}/history`, opts),
+  rcaAnalysis: (analysisId, opts = {}) => request(`/api/v1/rca/analyses/${encodeURIComponent(analysisId)}`, opts),
   rcaLatest: (incidentId, opts = {}) => request(`/api/v1/rca/incidents/${incidentId}`, opts),
   rcaCompare: (baseId, targetId, opts = {}) =>
     request(`/api/v1/rca/compare?base_id=${encodeURIComponent(baseId)}&target_id=${encodeURIComponent(targetId)}`, opts),
@@ -245,36 +247,106 @@ export const api = {
   rcaAnalyze: (incidentId, body = {}) => request(`/api/v1/rca/analyze/${incidentId}`, { method: 'POST', body: JSON.stringify(body) }),
 
   // Active Diagnostics
-  probes: () => request('/api/v1/diagnostics/probes'),
-  diagnosticHistory: (incidentId) => request(`/api/v1/diagnostics/incidents/${incidentId}/history`),
-  diagnosticSession: (sessionId) => request(`/api/v1/diagnostics/sessions/${sessionId}`),
-  diagnosticUtilities: (incidentId) => request(`/api/v1/diagnostics/incidents/${incidentId}/utilities`),
+  probes: (opts = {}) => request('/api/v1/diagnostics/probes', opts),
+  diagnosticHistory: (incidentId, opts = {}) => request(`/api/v1/diagnostics/incidents/${incidentId}/history`, opts),
+  diagnosticSession: (sessionId, opts = {}) => request(`/api/v1/diagnostics/sessions/${encodeURIComponent(sessionId)}`, opts),
+  diagnosticUncertainty: (incidentId, opts = {}) => request(`/api/v1/diagnostics/incidents/${incidentId}/uncertainty`, opts),
+  diagnosticUtilities: (incidentId, opts = {}) => request(`/api/v1/diagnostics/incidents/${incidentId}/utilities`, opts),
+  diagnosticRun: (incidentId, body = {}) =>
+    request(`/api/v1/diagnostics/incidents/${incidentId}/run`, { method: 'POST', body: JSON.stringify(body) }),
 
   // Behavioral Invariants
-  invariants: () => request('/api/v1/invariants'),
-  invariantsSummary: () => request('/api/v1/invariants/summary'),
-  invariantEvaluations: (limit = 50) => request(`/api/v1/invariants/evaluations?limit=${limit}`),
-  invariantViolations: (limit = 50) => request(`/api/v1/invariants/violations?limit=${limit}`),
-  invariantSchedulerStatus: () => request('/api/v1/invariants/scheduler/status'),
+  invariants: (opts = {}) => request('/api/v1/invariants', opts),
+  invariantsSummary: (opts = {}) => request(
+    opts?.operational_only ? '/api/v1/invariants/summary?operational_only=true' : '/api/v1/invariants/summary',
+    opts,
+  ),
+  invariantEvaluations: (limit = 50, opts = {}) => request(
+    `/api/v1/invariants/evaluations?limit=${limit}${opts?.operational_only ? '&operational_only=true' : ''}`,
+    opts,
+  ),
+  invariantViolations: (limit = 5, opts = {}) => request(
+    `/api/v1/invariants/violations?limit=${limit}${opts?.operational_only ? '&operational_only=true' : ''}`,
+    opts,
+  ),
+  invariantSchedulerStatus: (opts = {}) => request('/api/v1/invariants/scheduler/status', opts),
   evaluateInvariant: (code) => request(`/api/v1/invariants/${encodeURIComponent(code)}/evaluate`, { method: 'POST' }),
   evaluateAllInvariants: () => request('/api/v1/invariants/evaluate-all', { method: 'POST' }),
 
   // Remediation, Approvals & Verification (SIMULATION_ONLY)
-  remediationActions: () => request('/api/v1/remediation/actions'),
-  recommendations: (limit = 50) => request(`/api/v1/remediation/recommendations?limit=${limit}`),
+  remediationActions: (opts = {}) => request('/api/v1/remediation/actions', opts),
+  recommendations: (limit = 100, opts = {}) => request(
+    `/api/v1/remediation/recommendations?limit=${limit}${opts?.operational_only ? '&operational_only=true' : ''}`,
+    opts,
+  ),
   recommendForIncident: (incidentId, body = {}) =>
     request(`/api/v1/remediation/recommend/${incidentId}`, { method: 'POST', body: JSON.stringify(body) }),
-  approvals: (limit = 50) => request(`/api/v1/approvals?limit=${limit}`),
+  approvals: (limit = 100, opts = {}) => request(
+    `/api/v1/approvals?limit=${limit}${opts?.operational_only ? '&operational_only=true' : ''}`,
+    opts,
+  ),
   approve: (id, rationale) =>
     request(`/api/v1/approvals/${id}/approve`, { method: 'POST', body: JSON.stringify({ rationale }) }),
   reject: (id, rationale) =>
     request(`/api/v1/approvals/${id}/reject`, { method: 'POST', body: JSON.stringify({ rationale }) }),
+  requestInvestigation: (id, rationale) =>
+    request(`/api/v1/approvals/${id}/request-investigation`, { method: 'POST', body: JSON.stringify({ rationale }) }),
   simulate: (recId, scenario = 'SIMULATED_SUCCESS') =>
     request(`/api/v1/remediation/simulate/${recId}`, { method: 'POST', body: JSON.stringify({ scenario }) }),
   remediationHistory: (incidentId) => request(`/api/v1/remediation/history/${incidentId}`),
+  verificationExecutions: (incidentId = null, opts = {}) => {
+    const sp = new URLSearchParams({ limit: '100' });
+    if (incidentId) sp.set('incident_id', String(incidentId));
+    if (opts?.operational_only) sp.set('operational_only', 'true');
+    return request(`/api/v1/verification/executions?${sp.toString()}`, opts);
+  },
   verification: (executionId) => request(`/api/v1/verification/${executionId}`),
 
   // Audit
   auditEvents: (limit = 50) => request(`/api/v1/audit?limit=${limit}`),
+  auditFiltered: (params = {}, opts = {}) => {
+    const sp = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '' && v !== 'ALL') sp.set(k, String(v));
+    });
+    return request(`/api/v1/audit?${sp.toString()}`, opts);
+  },
+  auditSummary: (params = {}, opts = {}) => {
+    const sp = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '' && v !== 'ALL') sp.set(k, String(v));
+    });
+    return request(`/api/v1/audit/summary?${sp.toString()}`, opts);
+  },
+  auditExportCsv: async (params = {}) => {
+    const sp = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '' && v !== 'ALL') sp.set(k, String(v));
+    });
+    const res = await fetch(`/api/v1/audit/export?${sp.toString()}`, { credentials: 'include' });
+    if (!res.ok) {
+      if (res.status === 401 && unauthorizedHandler) unauthorizedHandler();
+      throw new Error(`Audit export failed (HTTP ${res.status})`);
+    }
+    return res.text();
+  },
   verifyAuditChain: () => request('/api/v1/audit/verify-chain'),
+
+  // Notifications & Core Incident Workflow (Phase 13)
+  notifications: (params = {}, opts = {}) => {
+    const sp = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '' && v !== 'ALL') sp.set(k, String(v));
+    });
+    return request(`/api/v1/notifications?${sp.toString()}`, opts);
+  },
+  notificationsSummary: (opts = {}) => request('/api/v1/notifications/summary', opts),
+  acknowledgeNotification: (id) => request(`/api/v1/notifications/${id}/acknowledge`, { method: 'POST' }),
+  requestApprovalInvestigation: (id, rationale) =>
+    request(`/api/v1/approvals/${id}/request-investigation`, { method: 'POST', body: JSON.stringify({ rationale }) }),
+  automationStatus: () => request('/api/v1/workflow/automation/status'),
+  automationToggle: (enabled, reason = 'Admin toggle') =>
+    request('/api/v1/workflow/automation/toggle', { method: 'POST', body: JSON.stringify({ enabled, reason }) }),
+  orchestrateIncident: (incidentId, payload = {}) =>
+    request(`/api/v1/workflow/incidents/${incidentId}/orchestrate`, { method: 'POST', body: JSON.stringify(payload) }),
 };

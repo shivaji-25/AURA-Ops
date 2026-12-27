@@ -3,11 +3,19 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import PlainTextResponse
 
-from ...core.security import Principal
+from ...core.security import Principal, Role
+from ...models.remediation import RecoveryApproval
 from ...schemas.common import PaginatedResponse
+from ...schemas.responses import (
+    EvidenceDetailsResponse,
+    EvidenceRecoveryVerificationResponse,
+    EvidenceSummaryResponse,
+    EvidenceTimelineResponse,
+    TraceCorrelationResponse,
+)
 from ...schemas.evidence import EvidenceCreateRequest, EvidenceDto
 from ...services import EvidenceService, TelemetryService
 from ..deps import get_evidence_service, get_telemetry_service, require_operator, require_viewer
@@ -15,7 +23,7 @@ from ..deps import get_evidence_service, get_telemetry_service, require_operator
 router = APIRouter(prefix="/evidence", tags=["evidence"])
 
 
-@router.get("/summary", summary="Full-dataset evidence KPIs and chart distributions")
+@router.get("/summary", response_model=EvidenceSummaryResponse, summary="Full-dataset evidence KPIs and chart distributions")
 def evidence_summary(
     incident_id: int | None = Query(default=None),
     service_id: int | None = Query(default=None),
@@ -28,7 +36,8 @@ def evidence_summary(
     q: str | None = Query(default=None, max_length=128),
     from_utc: datetime | None = Query(default=None),
     to_utc: datetime | None = Query(default=None),
-    _: Principal = Depends(require_viewer),
+    operational_only: bool = Query(default=False, description="When true, exclude evidence from MANUAL_TEST, SIMULATED, FIXTURE, and integration-test incidents."),
+    principal: Principal = Depends(require_viewer),
     svc: EvidenceService = Depends(get_evidence_service),
 ) -> dict[str, Any]:
     return svc.get_summary(
@@ -43,10 +52,12 @@ def evidence_summary(
         q=q,
         from_utc=from_utc,
         to_utc=to_utc,
+        operational_only=operational_only,
+        linked_approval_only=principal.role == Role.APPROVER,
     )
 
 
-@router.get("/timeline", summary="Unified chronological investigation timeline across modalities")
+@router.get("/timeline", response_model=EvidenceTimelineResponse, summary="Unified chronological investigation timeline across modalities")
 def evidence_timeline(
     incident_id: int | None = Query(default=None),
     limit: int = Query(default=60, ge=5, le=200),
@@ -57,7 +68,7 @@ def evidence_timeline(
     return {"incident_id": incident_id, "count": len(events), "events": events}
 
 
-@router.get("/recovery-verification", summary="Simulated recovery verification evidence (SIMULATION_ONLY)")
+@router.get("/recovery-verification", response_model=EvidenceRecoveryVerificationResponse, summary="Simulated recovery verification evidence (SIMULATION_ONLY)")
 def evidence_recovery_verification(
     incident_id: int | None = Query(default=None),
     limit: int = Query(default=30, ge=1, le=100),
@@ -68,7 +79,7 @@ def evidence_recovery_verification(
     return {"mode": "SIMULATION_ONLY", "count": len(items), "items": items}
 
 
-@router.get("/correlate/trace/{trace_id}", summary="Correlate DB evidence, Tempo span tree, and Loki logs by trace_id")
+@router.get("/correlate/trace/{trace_id}", response_model=TraceCorrelationResponse, summary="Correlate DB evidence, Tempo span tree, and Loki logs by trace_id")
 def correlate_evidence_by_trace(
     trace_id: str,
     _: Principal = Depends(require_viewer),
@@ -78,7 +89,7 @@ def correlate_evidence_by_trace(
     return svc.correlate_by_trace(trace_id, loki=telemetry.loki, tempo=telemetry.tempo)
 
 
-@router.get("/export", summary="Export filtered evidence references as formula-safe CSV")
+@router.get("/export", response_class=PlainTextResponse, summary="Export filtered evidence references as formula-safe CSV")
 def export_evidence(
     incident_id: int | None = Query(default=None),
     service_id: int | None = Query(default=None),
@@ -91,7 +102,8 @@ def export_evidence(
     q: str | None = Query(default=None, max_length=128),
     from_utc: datetime | None = Query(default=None),
     to_utc: datetime | None = Query(default=None),
-    _: Principal = Depends(require_viewer),
+    operational_only: bool = Query(default=False, description="When true, exclude evidence from MANUAL_TEST, SIMULATED, FIXTURE, and integration-test incidents."),
+    principal: Principal = Depends(require_viewer),
     svc: EvidenceService = Depends(get_evidence_service),
 ) -> PlainTextResponse:
     csv_text = svc.export_csv(
@@ -106,6 +118,8 @@ def export_evidence(
         q=q,
         from_utc=from_utc,
         to_utc=to_utc,
+        operational_only=operational_only,
+        linked_approval_only=principal.role == Role.APPROVER,
     )
     return PlainTextResponse(
         content=csv_text,
@@ -140,11 +154,12 @@ def list_evidence(
     q: str | None = Query(default=None, max_length=128),
     from_utc: datetime | None = Query(default=None),
     to_utc: datetime | None = Query(default=None),
+    operational_only: bool = Query(default=False, description="When true, exclude evidence from MANUAL_TEST, SIMULATED, FIXTURE, and integration-test incidents."),
     sort_by: str = Query(default="observed_at"),
     sort_dir: str = Query(default="desc"),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
-    _: Principal = Depends(require_viewer),
+    principal: Principal = Depends(require_viewer),
     svc: EvidenceService = Depends(get_evidence_service),
 ) -> PaginatedResponse[EvidenceDto]:
     items, total = svc.list_evidence(
@@ -159,6 +174,8 @@ def list_evidence(
         q=q,
         from_utc=from_utc,
         to_utc=to_utc,
+        operational_only=operational_only,
+        linked_approval_only=principal.role == Role.APPROVER,
         sort_by=sort_by,
         sort_dir=sort_dir,
         limit=limit,
@@ -173,19 +190,41 @@ def list_evidence(
     )
 
 
-@router.get("/{evidence_id}/details", summary="Evidence detail bundle with Grafana links and trace-correlated siblings")
+@router.get("/{evidence_id}/details", response_model=EvidenceDetailsResponse, summary="Evidence detail bundle with Grafana links and trace-correlated siblings")
 def get_evidence_details(
     evidence_id: int,
-    _: Principal = Depends(require_viewer),
+    principal: Principal = Depends(require_viewer),
     svc: EvidenceService = Depends(get_evidence_service),
 ) -> dict[str, Any]:
+    if principal.role == Role.APPROVER:
+        ev = svc.get_evidence(evidence_id)
+        linked = (
+            svc.db.query(RecoveryApproval.approval_id)
+            .filter(RecoveryApproval.incident_id == ev.incident_id)
+            .first()
+            if ev.incident_id is not None
+            else None
+        )
+        if linked is None:
+            raise HTTPException(status_code=404, detail=f"Evidence {evidence_id} not found.")
     return svc.get_detail_bundle(evidence_id)
 
 
 @router.get("/{evidence_id}", response_model=EvidenceDto, summary="Get single evidence reference")
 def get_evidence(
     evidence_id: int,
-    _: Principal = Depends(require_viewer),
+    principal: Principal = Depends(require_viewer),
     svc: EvidenceService = Depends(get_evidence_service),
 ) -> EvidenceDto:
-    return svc.enrich_dto(svc.get_evidence(evidence_id))
+    ev = svc.get_evidence(evidence_id)
+    if principal.role == Role.APPROVER:
+        linked = (
+            svc.db.query(RecoveryApproval.approval_id)
+            .filter(RecoveryApproval.incident_id == ev.incident_id)
+            .first()
+            if ev.incident_id is not None
+            else None
+        )
+        if linked is None:
+            raise HTTPException(status_code=404, detail=f"Evidence {evidence_id} not found.")
+    return svc.enrich_dto(ev)

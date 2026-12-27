@@ -72,13 +72,24 @@ class TempoAdapter:
             return True
         return self._client.check_get_ok("/api/search", params={"limit": 1})
 
-    def search_traces(self, *, service: str | None = None, limit: int = 10) -> list[dict[str, Any]]:
+    def search_traces(
+        self,
+        *,
+        service: str | None = None,
+        limit: int = 10,
+        exclude_actuator: bool = True,
+    ) -> list[dict[str, Any]]:
         bounded_limit = max(1, min(limit, self.max_limit))
         params: dict[str, Any] = {"limit": bounded_limit}
+        clauses: list[str] = []
         if service is not None:
             if service not in ALLOWED_TRACE_SERVICES:
                 raise AdapterQueryError(f"Service '{service}' is not an allowed Tempo trace service.")
-            params["q"] = f'{{resource.service.name="{service}"}}'
+            clauses.append(f'resource.service.name="{service}"')
+        if exclude_actuator:
+            clauses.append('name !~ ".*actuator.*"')
+        if clauses:
+            params["q"] = "{ " + " && ".join(clauses) + " }"
         payload = self._client.get_json("/api/search", params=params)
         return list(payload.get("traces", []))
 

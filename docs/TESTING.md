@@ -1,8 +1,15 @@
 # AURA-Ops — Testing & Verification Log (`TESTING.md`)
 
-> **Last Updated:** 2026-12-24  
-> **Scope:** Recorded **actual** executed tests only across Phases 0–3 — zero mocked telemetry or fabricated results.  
-> **Automated Suite:** `.\backend\.venv\Scripts\pytest.exe tests -v` → **`10 passed, 0 failed`** (`22.80s`).
+> **Last Updated:** 2026-12-27  
+> **Latest Runs (reported separately — never combined):**  
+> - **Phase 13 Core Recovery 10-scenario E2E (`task-2201`, isolated SQLite):** `tests/integration/test_core_recovery_workflow_e2e.py -v` → **`9 passed, 0 failed, 1 upstream warning` (`161.09s` / `0:02:41`, exit `0`)**; covers transient timeout/recheck, missing-evidence block + eligible LOW-risk `SIMULATION_ONLY` auto-run, major gateway immediate alert, approve/reject/expiry/SoD/request-investigation, failed verification escalation, HTTP 200 behavioral violation, delivery failure + bounded retry + unack critical escalation, dashboard-closed cycles, and kill-switch RBAC.  
+> - **Full 153-test Python suite (`task-2188`, prior to `test_scenario_02` fixture update):** `tests experiments/tests research/tests -v` → **`152 passed, 1 failed, 1 upstream warning` (`423.42s` / `0:07:03`)**; sole fail was `test_scenario_02` fixture hitting honest offline-evidence `MEDIUM` risk floor (updated & passed in `task-2201`). **`SECURITY_HYGIENE_OK` (`462` tracked files, `0` secret matches)**; `pip check`: **`No broken requirements found.`**  
+> - **Frontend (`task-2153`, after `NotificationBell.jsx`):** **`19 passed (19)` Vitest (`49.56s`)** + **`vite build` `2,897` modules (`917.87 kB`, `19.93s`)**, `VITEST_EXIT=0 BUILD_EXIT=0`.  
+> - **Alembic `0009` DDL check:** `upgrade()`/`downgrade()` verified on isolated in-memory SQLite (`ALEMBIC_0009_DDL_OK`; NOT applied to live MySQL `aura_ops`).  
+> - **Live post-test check (`task-2187`):** `incidents=92`, `anomalies=75` (`0` leaks), `audit_events=1169` (`recent_verified_count=189`, `0` new forks), `avg_cycle_ms=20.09 ms`, `OPENAPI_OPS=113`, `OVERVIEW=HEALTHY`, `NOTIF_SUMMARY=MIGRATION_PENDING`.  
+> - **Prior `[0.12.32]` full regression (`task-2068`):** **`144/144 passed, 1 warning` (`318.29s`)**.  
+> **Scope:** Recorded **actual** executed tests only — zero mocked live telemetry or fabricated results.  
+> **Historical Phase 0–3 Automated Suite:** `.\backend\.venv\Scripts\pytest.exe tests -v` → **`10 passed, 0 failed`** (`22.80s`).
 
 ---
 

@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 import uuid
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session, sessionmaker
 
 from backend.app.core.config import get_settings
 from backend.app.core.security import Role, create_access_token
-from backend.app.database import get_session_factory
-from backend.app.main import create_app
-from backend.app.models import Incident, RcaAnalysis
+from backend.app.models import Incident
 from backend.app.services import AuditService
+from tests.integration._isolated_db import isolated_app_client
 
 
 def _auth(role: Role, sub: str) -> dict[str, str]:
@@ -28,15 +29,40 @@ def _auth(role: Role, sub: str) -> dict[str, str]:
 
 
 @pytest.fixture(scope="module")
-def live_client() -> TestClient:
-    with TestClient(create_app()) as client:
-        yield client
+def live_env() -> Iterator[tuple[TestClient, sessionmaker[Session], int]]:
+    with isolated_app_client() as (client, session_factory):
+        svcs_resp = client.get("/api/v1/services", headers=_auth(Role.VIEWER, "phase9-viewer"))
+        assert svcs_resp.status_code == 200
+        cat_id = next(s["service_id"] for s in svcs_resp.json()["items"] if s["name"] == "catalog-service")
+        with session_factory() as db:
+            inc = Incident(
+                incident_key="AUTO-ISO-P9-SEED",
+                title="Isolated Phase 9 Remediation Seed",
+                severity="HIGH",
+                status="OPEN",
+                primary_service_id=cat_id,
+                source="AUTO_DETECTED",
+                is_baseline_known=False,
+            )
+            db.add(inc)
+            db.commit()
+            inc_id = inc.incident_id
+        r_rca = client.post(
+            f"/api/v1/rca/analyze/{inc_id}",
+            json={"max_hops": 1},
+            headers=_auth(Role.OPERATOR, "phase9-op"),
+        )
+        assert r_rca.status_code == 200
+        yield client, session_factory, inc_id
 
 
-def test_live_remediation_approval_simulation_verification_and_audit(live_client: TestClient) -> None:
-    # Use existing live incident 10 (catalog-service) without mutating its status
+def test_live_remediation_approval_simulation_verification_and_audit(
+    live_env: tuple[TestClient, sessionmaker[Session], int],
+) -> None:
+    live_client, iso_session_factory, inc_id = live_env
+    # Use isolated catalog-service incident without mutating shared aura_ops state
     r_rec = live_client.post(
-        "/api/v1/remediation/recommend/10",
+        f"/api/v1/remediation/recommend/{inc_id}",
         json={
             "target_service": "catalog-service",
             "top_cause_category": "SERVICE_UNAVAILABLE",
@@ -75,10 +101,7 @@ def test_live_remediation_approval_simulation_verification_and_audit(live_client
     assert ver["status"] == "VERIFIED_SUCCESS"
     assert ver["invariants_passed"] is None  # Never falsely claim RO-DB invariants passed
 
-    # Audit hash chain remains intact across all 16 tables
-    sess = get_session_factory()()
-    try:
+    # Isolated audit hash chain remains intact across all remediation writes
+    with iso_session_factory() as sess:
         ok, _, broken = AuditService(sess).verify_chain()
         assert ok is True and broken is None
-    finally:
-        sess.close()

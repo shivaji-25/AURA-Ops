@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .logging import request_id_ctx
 
@@ -45,22 +46,24 @@ def register_exception_handlers(app: FastAPI) -> None:
             content=_error_payload(exc.code, exc.message, exc.details),
         )
 
-    @app.exception_handler(HTTPException)
-    async def http_exception_handler(_: Request, exc: HTTPException) -> JSONResponse:
+    @app.exception_handler(StarletteHTTPException)
+    async def http_exception_handler(_: Request, exc: StarletteHTTPException) -> JSONResponse:
         code_map = {
             400: "BAD_REQUEST",
             401: "UNAUTHORIZED",
             403: "FORBIDDEN",
             404: "NOT_FOUND",
+            405: "METHOD_NOT_ALLOWED",
             409: "CONFLICT",
             429: "RATE_LIMITED",
             502: "BAD_GATEWAY",
             503: "SERVICE_UNAVAILABLE",
+            504: "GATEWAY_TIMEOUT",
         }
         return JSONResponse(
             status_code=exc.status_code,
             content=_error_payload(code_map.get(exc.status_code, "HTTP_ERROR"), str(exc.detail)),
-            headers=exc.headers,
+            headers=getattr(exc, "headers", None),
         )
 
     @app.exception_handler(RequestValidationError)

@@ -15,6 +15,7 @@ services:
       - "--storage.tsdb.retention.time=3d"
       - "--storage.tsdb.retention.size=512MB"
       - "--web.enable-lifecycle"
+    mem_limit: 256m
     networks:
       - mycinebook_default
 
@@ -36,6 +37,7 @@ services:
       - grafana_data:/var/lib/grafana
     depends_on:
       - prometheus
+    mem_limit: 256m
     networks:
       - mycinebook_default
 
@@ -49,6 +51,7 @@ services:
       - ./loki/loki-config.yml:/etc/loki/local-config.yaml:ro
       - loki_data:/loki
     command: -config.file=/etc/loki/local-config.yaml
+    mem_limit: 256m
     networks:
       - mycinebook_default
 
@@ -68,6 +71,7 @@ services:
       - "/etc/alloy/config.alloy"
     depends_on:
       - loki
+    mem_limit: 192m
     networks:
       - mycinebook_default
 
@@ -81,6 +85,7 @@ services:
       - ./tracing/tempo.yaml:/etc/tempo/tempo.yaml:ro
       - tempo_data:/var/tempo
     command: ["-config.file=/etc/tempo/tempo.yaml"]
+    mem_limit: 512m
     networks:
       - mycinebook_default
 
@@ -94,6 +99,7 @@ services:
     command: ["--config=/etc/otelcol-contrib/config.yaml"]
     depends_on:
       - tempo
+    mem_limit: 128m
     networks:
       - mycinebook_default
 

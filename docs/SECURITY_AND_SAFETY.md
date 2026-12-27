@@ -111,3 +111,17 @@ Every executable action maps to a typed Python handler class registered at code 
 | **Denial of Service via Diagnostics** | Probe storm overloading `MyCineBook` / MySQL on 8 GB laptop | Probe budgets, cooldowns, strict query timeouts, circuit breakers per telemetry source |
 | **Runaway Auto-Healing Loop** | Repeated failing restarts on a crashed service | Per-service rate limits, verification gate, rollback limit (max 1 auto rollback), immediate `ESCALATED` state |
 | **Audit Tampering** | Modifying/deleting evidence of unauthorized remediation | `INSERT`-only DB role on `audit_events` + SHA-256 hash chain verification |
+
+
+---
+
+## Phase 13 Safety Controls & Approval Requirements (`[0.13.0]`)
+
+- **Strict `SIMULATION_ONLY` Boundary:** All 9 registry actions remain `SIMULATION_ONLY`; every simulated run sets `resolves_real_incident=False` and never closes a real operational incident.
+- **Hard Prohibitions:** Never auto-retries payments/refunds/bookings/settlements, never executes generated shell commands, never mounts Docker socket, never restarts MySQL, never edits CineBook business tables, never sends external emails (`NOTIFICATION_EMAIL_MODE=disabled` by default; `local_test` only in isolated tests).
+- **Impact vs Recovery Risk Separation:** Impact severity (`severity_policy.py`) cannot authorize an action; `assess_risk()` enforces `MEDIUM+` risk floors on incomplete evidence (`evidence_coverage=0.0`, `norm_entropy=0.85`), blocking auto-simulation even for `LOW`-severity incidents.
+- **Emergency Kill-Switch:** `ADMIN`-only `POST /api/v1/workflow/automation/toggle` (audited); defaults to `AUTO_LOW_RISK_SIMULATION_ENABLED=false`.
+- **Pending Approvals Before Activation:**
+  1. **Additive DB migration `0009_phase13_notifications` + least-privilege grants** on live MySQL `aura_ops`.
+  2. **First real reversible local recovery action (proposal only):** read-only CineBook `GET /api/catalog/health` / safe idempotent retry inside `AURA-Ops` adapter OR graceful restart of a single non-financial stateless microservice (`catalog-service`) via a restricted sidecar allowlist proxy (zero raw Docker socket in FastAPI, dedicated pre-approved policy version, before/after Prometheus + HTTP readiness stability window, automatic rollback/escalation on failure, ~15–25 MiB sidecar overhead).
+  3. **External email delivery:** approved SMTP relay/provider, dedicated credentials in env (never committed), and explicit recipient allowlist.

@@ -2,10 +2,12 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
-from ...core.security import Principal
+from ...core.security import Principal, Role
+from ...models.remediation import RecoveryApproval
 from ...invariants import BusinessObservation
+from ...schemas.responses import InvariantSchedulerStatusResponse
 from ...schemas.invariants import (
     InvariantDefDto,
     InvariantEvaluateRequest,
@@ -28,13 +30,14 @@ def list_invariants(
 
 @router.get("/summary", response_model=InvariantSummaryResponse, summary="Summary counts of invariants and evaluations")
 def get_invariants_summary(
+    operational_only: bool = Query(default=False, description="When true, exclude FIXTURE, SIMULATED, and MANUAL_TEST evaluations."),
     _: Principal = Depends(require_viewer),
     svc: InvariantService = Depends(get_invariant_service),
 ) -> InvariantSummaryResponse:
-    return InvariantSummaryResponse.model_validate(svc.get_summary())
+    return InvariantSummaryResponse.model_validate(svc.get_summary(operational_only=operational_only))
 
 
-@router.get("/scheduler/status", summary="Get behavioral invariant scheduler status and history")
+@router.get("/scheduler/status", response_model=InvariantSchedulerStatusResponse, summary="Get behavioral invariant scheduler status and history")
 def get_invariant_scheduler_status(
     _: Principal = Depends(require_viewer),
     scheduler=Depends(get_invariant_scheduler),
@@ -48,8 +51,9 @@ def list_evaluations(
     invariant_code: str | None = Query(default=None),
     source_type: str | None = Query(default=None),
     severity: str | None = Query(default=None),
+    operational_only: bool = Query(default=False, description="When true, exclude FIXTURE, SIMULATED, and MANUAL_TEST evaluations."),
     limit: int = Query(default=50, ge=1, le=200),
-    _: Principal = Depends(require_viewer),
+    principal: Principal = Depends(require_viewer),
     svc: InvariantService = Depends(get_invariant_service),
 ) -> list[InvariantEvaluationDto]:
     return [
@@ -59,6 +63,8 @@ def list_evaluations(
             invariant_code=invariant_code,
             source_type=source_type,
             severity=severity,
+            operational_only=operational_only,
+            linked_approval_only=principal.role == Role.APPROVER,
             limit=limit,
         )
     ]
@@ -66,30 +72,54 @@ def list_evaluations(
 
 @router.get("/violations", response_model=list[InvariantEvaluationDto], summary="List confirmed FAILED invariant violations")
 def list_violations(
+    operational_only: bool = Query(default=False, description="When true, exclude FIXTURE, SIMULATED, and MANUAL_TEST evaluations."),
     limit: int = Query(default=50, ge=1, le=200),
-    _: Principal = Depends(require_viewer),
+    principal: Principal = Depends(require_viewer),
     svc: InvariantService = Depends(get_invariant_service),
 ) -> list[InvariantEvaluationDto]:
-    return [InvariantEvaluationDto.model_validate(x) for x in svc.list_evaluations(status="FAILED", limit=limit)]
+    return [
+        InvariantEvaluationDto.model_validate(x)
+        for x in svc.list_evaluations(
+            status="FAILED",
+            operational_only=operational_only,
+            linked_approval_only=principal.role == Role.APPROVER,
+            limit=limit,
+        )
+    ]
 
 
 @router.get("/service/{service_id}", response_model=list[InvariantEvaluationDto], summary="List evaluations for a service")
 def list_service_evaluations(
     service_id: int,
     limit: int = Query(default=50, ge=1, le=200),
-    _: Principal = Depends(require_viewer),
+    principal: Principal = Depends(require_viewer),
     svc: InvariantService = Depends(get_invariant_service),
 ) -> list[InvariantEvaluationDto]:
-    return [InvariantEvaluationDto.model_validate(x) for x in svc.list_evaluations(service_id=service_id, limit=limit)]
+    return [
+        InvariantEvaluationDto.model_validate(x)
+        for x in svc.list_evaluations(
+            service_id=service_id,
+            linked_approval_only=principal.role == Role.APPROVER,
+            limit=limit,
+        )
+    ]
 
 
 @router.get("/incidents/{incident_id}", response_model=list[InvariantEvaluationDto], summary="List evaluations linked to an incident")
 def list_incident_evaluations(
     incident_id: int,
     limit: int = Query(default=50, ge=1, le=200),
-    _: Principal = Depends(require_viewer),
+    principal: Principal = Depends(require_viewer),
     svc: InvariantService = Depends(get_invariant_service),
 ) -> list[InvariantEvaluationDto]:
+    if principal.role == Role.APPROVER:
+        linked = (
+            svc.db.query(RecoveryApproval.approval_id)
+            .filter(RecoveryApproval.incident_id == incident_id)
+            .first()
+        )
+        if linked is None:
+            raise HTTPException(status_code=404, detail=f"Incident {incident_id} not found.")
     return [InvariantEvaluationDto.model_validate(x) for x in svc.list_evaluations(incident_id=incident_id, limit=limit)]
 
 

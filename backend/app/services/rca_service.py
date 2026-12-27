@@ -16,6 +16,7 @@ from ..adapters import LokiAdapter, PrometheusAdapter, TempoAdapter
 from ..core.config import get_settings
 from ..core.errors import AuraAppError
 from ..core.security import Principal
+from ..models.anomaly import Anomaly
 from ..models.diagnostic import DiagnosticSession, ProbeExecution
 from ..models.evidence import EvidenceReference
 from ..models.incident import Incident
@@ -101,8 +102,8 @@ class RcaService:
         svc_names = self.repo.service_names_map()
         return [_enrich_candidate_dto(c, svc_names) for c in candidates]
 
-    def get_summary(self) -> dict[str, Any]:
-        return self.repo.get_summary()
+    def get_summary(self, *, operational_only: bool = False, linked_approval_only: bool = False) -> dict[str, Any]:
+        return self.repo.get_summary(operational_only=operational_only, linked_approval_only=linked_approval_only)
 
     def list_selector_incidents(
         self,
@@ -113,6 +114,8 @@ class RcaService:
         status: str | None = None,
         start_utc: datetime | None = None,
         end_utc: datetime | None = None,
+        operational_only: bool = False,
+        linked_approval_only: bool = False,
         limit: int = 20,
         offset: int = 0,
     ) -> tuple[list[dict[str, Any]], int]:
@@ -123,6 +126,8 @@ class RcaService:
             status=status,
             start_utc=start_utc,
             end_utc=end_utc,
+            operational_only=operational_only,
+            linked_approval_only=linked_approval_only,
             limit=limit,
             offset=offset,
         )
@@ -418,6 +423,44 @@ class RcaService:
             else:
                 diagnosis_status = "CORRELATED_LEAD"
 
+        # Compute honest first abnormal observation timestamp (never conflated with exact failure start)
+        earliest_anom_dt = self.db.scalar(
+            select(Anomaly.detected_at)
+            .where(Anomaly.incident_id == incident_id)
+            .order_by(Anomaly.detected_at.asc())
+            .limit(1)
+        )
+        earliest_ev_dt = min(
+            (e.observed_at for e in ev_rows if e.observed_at is not None),
+            default=None,
+        )
+        if earliest_anom_dt is not None:
+            raw_first = earliest_anom_dt
+            first_abnormal_source = "ANOMALY"
+        elif earliest_ev_dt is not None:
+            raw_first = earliest_ev_dt
+            first_abnormal_source = "EVIDENCE"
+        elif inc.started_at is not None:
+            raw_first = inc.started_at
+            first_abnormal_source = "INCIDENT_START"
+        else:
+            raw_first = None
+            first_abnormal_source = None
+        first_abnormal_utc = (
+            raw_first.replace(tzinfo=timezone.utc)
+            if raw_first is not None and raw_first.tzinfo is None
+            else raw_first
+        )
+
+        # Distinct missing evidence requirement count across candidates (separate from collected evidence!)
+        missing_req_keys: set[str] = set()
+        for c in cand_dtos:
+            for item in (c.missing_evidence_json or []):
+                if isinstance(item, dict):
+                    missing_req_keys.add(f"{item.get('evidence_type', '')}:{item.get('rule_id', '')}:{item.get('source_service', '')}")
+                else:
+                    missing_req_keys.add(str(item))
+
         return {
             "incident": {
                 "incident_id": inc.incident_id,
@@ -430,6 +473,9 @@ class RcaService:
                 "service_name": primary_service,
                 "started_at": started_utc.isoformat() if started_utc else None,
             },
+            "first_abnormal_observed_at": first_abnormal_utc.isoformat() if first_abnormal_utc else None,
+            "first_abnormal_source": first_abnormal_source,
+            "missing_evidence_count": len(missing_req_keys),
             "diagnosis_status": diagnosis_status,
             "analysis": RcaAnalysisDto.model_validate(analysis).model_dump(mode="json") if analysis else None,
             "candidates": [c.model_dump(mode="json") for c in cand_dtos],

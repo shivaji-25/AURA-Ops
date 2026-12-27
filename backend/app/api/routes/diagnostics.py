@@ -14,14 +14,19 @@ from ...schemas.diagnostics import (
     DiagnosticSessionFullResponse,
     ProbeExecutionDto,
 )
+from ...schemas.responses import (
+    DiagnosticProbesResponse,
+    DiagnosticUncertaintyResponse,
+    DiagnosticUtilitiesResponse,
+)
 from ...services import DiagnosticsService
-from ..deps import get_diagnostics_service, require_operator, require_viewer
+from ..deps import get_diagnostics_service, require_operator
 
 router = APIRouter(prefix="/diagnostics", tags=["diagnostics"])
 
 
-@router.get("/probes", summary="List registered allowlisted read-only diagnostic probes")
-def list_probes(_: Principal = Depends(require_viewer)) -> dict[str, Any]:
+@router.get("/probes", response_model=DiagnosticProbesResponse, summary="List registered allowlisted read-only diagnostic probes")
+def list_probes(_: Principal = Depends(require_operator)) -> dict[str, Any]:
     all_probes = [asdict(p) for p in ProbeRegistry.with_behavioral_probes().list_all()]
     behavioral_count = sum(1 for p in all_probes if p.get("metadata", {}).get("invariant_code") is not None)
     return {
@@ -31,23 +36,23 @@ def list_probes(_: Principal = Depends(require_viewer)) -> dict[str, Any]:
     }
 
 
-@router.get("/incidents/{incident_id}/uncertainty", summary="Estimate candidate beliefs & Shannon entropy (read-only)")
+@router.get("/incidents/{incident_id}/uncertainty", response_model=DiagnosticUncertaintyResponse, summary="Estimate candidate beliefs & Shannon entropy (read-only)")
 def get_incident_uncertainty(
     incident_id: int,
     temperature: float = Query(default=1.0, gt=0.0, le=20.0),
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_operator),
     svc: DiagnosticsService = Depends(get_diagnostics_service),
 ) -> dict[str, Any]:
     return svc.get_uncertainty(incident_id, temperature=temperature)
 
 
-@router.get("/incidents/{incident_id}/utilities", summary="Compute Utility(q)=IG(q)/Cost(q) for all probes (read-only)")
+@router.get("/incidents/{incident_id}/utilities", response_model=DiagnosticUtilitiesResponse, summary="Compute Utility(q)=IG(q)/Cost(q) for all probes (read-only)")
 def get_incident_probe_utilities(
     incident_id: int,
     budget_remaining: float = Query(default=10.0, gt=0.0, le=50.0),
     min_information_gain: float = Query(default=0.01, ge=0.0, le=5.0),
     temperature: float = Query(default=1.0, gt=0.0, le=20.0),
-    principal: Principal = Depends(require_viewer),
+    principal: Principal = Depends(require_operator),
     svc: DiagnosticsService = Depends(get_diagnostics_service),
 ) -> dict[str, Any]:
     return svc.get_utilities(
@@ -59,7 +64,7 @@ def get_incident_probe_utilities(
     )
 
 
-@router.post("/incidents/{incident_id}/evaluate", summary="Dry-run probe utility ranking without executing any probe")
+@router.post("/incidents/{incident_id}/evaluate", response_model=DiagnosticUtilitiesResponse, summary="Dry-run probe utility ranking without executing any probe")
 def evaluate_probes_dry_run(
     incident_id: int,
     req: DiagnosticRunRequest,
@@ -103,7 +108,7 @@ def run_diagnostic_session(
 @router.get("/sessions/{session_id}", response_model=DiagnosticSessionFullResponse, summary="Get diagnostic session and probe executions")
 def get_diagnostic_session(
     session_id: str,
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_operator),
     svc: DiagnosticsService = Depends(get_diagnostics_service),
 ) -> DiagnosticSessionFullResponse:
     sess, execs = svc.get_session(session_id)
@@ -116,7 +121,7 @@ def get_diagnostic_session(
 @router.get("/incidents/{incident_id}/history", response_model=list[DiagnosticSessionDto], summary="List historical diagnostic sessions for an incident")
 def get_diagnostic_history(
     incident_id: int,
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_operator),
     svc: DiagnosticsService = Depends(get_diagnostics_service),
 ) -> list[DiagnosticSessionDto]:
     return [DiagnosticSessionDto.model_validate(s) for s in svc.list_history(incident_id)]

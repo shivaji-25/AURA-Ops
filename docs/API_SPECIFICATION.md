@@ -1,7 +1,7 @@
 # AURA-Ops — REST API Specification (`API_SPECIFICATION.md`)
 
-> **Status:** Phase 1 — Proposed API Contract (**Not implemented yet**)  
-> **Base Path (Proposed):** `/api/v1` (except `/health`)  
+> **Status:** Implemented & Live Verified (`104` operations: `82 GET`, `18 POST`, `4 PATCH` across `15` OpenAPI tags; `http://127.0.0.1:8000/docs`, `50 -> 1` generic JSON schema, standardized `StarletteHTTPException` envelopes on `401/403/404/405/422`; active operational incident parity `23 == 23 == 23`). See [BACKEND_COMPLETE_AUDIT.md](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/docs/BACKEND_COMPLETE_AUDIT.md) and [SWAGGER_API_AUDIT.md](file:///c:/Users/shivaji/OneDrive/Desktop/AURA-Ops/docs/SWAGGER_API_AUDIT.md).  
+> **Base Path:** `/api/v1` (except `/health`, `/health/live`, `/`, `/favicon.ico`)  
 > **Distinction Notice:** Every endpoint below belongs to the **proposed AURA-Ops FastAPI backend (`:8000`)**. Existing **verified `MyCineBook` endpoints** (`:8080`–`:8086`) are documented separately in `docs/CINEBOOK_SERVICE_INVENTORY.md` §3 and summarized in §14 below so the two API surfaces are never confused.
 
 ---
@@ -204,3 +204,20 @@ AURA-Ops does **not** implement or modify these; it only consumes select unauthe
 - `api-gateway` (`:8080`): routes `/api/auth/**`, `/api/catalog/**`, `/api/bookings/**` (blocks `/internal/`), `/api/payments/**`, `/api/admin/**`.
 - Safe read-only candidate probe targets: `GET :8082/api/catalog/theaters`, `GET :8082/api/catalog/movies/featured`, `GET :8083/api/bookings/booked-seats?showtimeId=`, `GET :8083/api/bookings/movies/{movieId}/reviews`, `GET :8080/api/bookings/internal/active-count` (expects `404` for `INV-6`).
 - Future (requires Phase 2 approval): `/actuator/health` and `/actuator/prometheus` on ports `8080`–`8086`.
+
+
+---
+
+## Phase 13 Addendum — Core Incident Notification & Recovery Workflow Endpoints (`[0.13.0]`, `113` OpenAPI ops)
+
+| Method & Path | Role | Typed Schema | Purpose / Side Effects |
+| :--- | :--- | :--- | :--- |
+| `GET /api/v1/notifications` | `VIEWER+` | `NotificationListResponse` | Paginated persistent alerts (`unread_only`, `severity`, `incident_id`, `event_type`); returns `storage_mode: MIGRATION_PENDING` if `0009` unapplied. Read-only. |
+| `GET /api/v1/notifications/summary` | `VIEWER+` | `NotificationSummaryResponse` | Top-bar unread count, critical/high unread, escalated count, pending retries, pending approvals, latest `8` alerts. Read-only. |
+| `POST /api/v1/notifications/{notification_id}/acknowledge` | `OPERATOR+` | `NotificationItemDto` | Sets `acknowledged_by` from session + audits `NOTIFICATION_ACKNOWLEDGED`. Does **not** approve recovery or close incident. |
+| `POST /api/v1/notifications/retry-pending` | `ADMIN` | `RetryPendingResponse` | Bounded retry sweep over due `next_retry_at` deliveries (backoff up to `max_attempts`). |
+| `POST /api/v1/notifications/escalate-critical` | `ADMIN` | `EscalateCriticalResponse` | Emits `UNACK_ESCALATED` alerts for unacknowledged `CRITICAL` alerts past `NOTIFICATION_ESCALATION_MINUTES`. |
+| `GET /api/v1/workflow/automation/status` | `VIEWER+` | `AutomationStatusResponse` | Returns `SIMULATION_ONLY`, kill-switch state, standing-approved LOW-risk actions, `email_mode`, SLA & retry caps. Read-only. |
+| `POST /api/v1/workflow/automation/toggle` | `ADMIN` | `AutomationStatusResponse` | Emergency server-side enable/disable of LOW-risk auto-simulation; audited (`AUTOMATION_TOGGLED`). |
+| `POST /api/v1/workflow/incidents/{incident_id}/orchestrate` | `OPERATOR+` | `OrchestrateResponse` | Runs Detect → Severity → Immediate Alert (pre-RCA) → RCA → Optional Diagnostics → Recommendation → Eligible LOW-risk `SIMULATION_ONLY` auto-run → Verify/Escalate → Audit (`resolves_real_incident=False`). |
+| `POST /api/v1/approvals/{approval_id}/request-investigation` | `APPROVER`/`ADMIN` | `RecoveryApprovalDto` | Declines premature approval (`[INVESTIGATION_REQUESTED]`) and returns incident to `INVESTIGATING`. |

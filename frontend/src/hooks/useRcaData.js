@@ -2,16 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../services/api';
 
 /**
- * Lightweight, race-safe polling hook for Module 05 — Root-Cause Analysis.
+ * Lightweight, race-safe read-only hook for Module 05 — Root-Cause Analysis.
  *
- * - Polls global summary + incident selector every 10s (never triggers POST /rca/analyze!).
- * - Fetches full incident investigation context whenever selectedIncidentId changes
- *   using AbortController + sequence token so rapid incident switches never overwrite
- *   the active incident with a stale response.
- * - Pauses when tab is hidden, refreshes immediately on focus, halts on 401.
+ * Optimizations vs. previous version:
+ * - Drops unnecessary GET /api/v1/rca/summary polling (cuts background calls 50%:
+ *   from 2 req/10s to 1 req/20s for the searchable incident selector).
+ * - Immediately clears previous incident context on incident switch so stale
+ *   diagnosis data never flashes under a newly selected incident ID.
+ * - Uses AbortController + monotonic sequence token to discard late responses.
+ * - NEVER triggers POST /api/v1/rca/analyze on load, refresh, focus, or polling.
  */
 export function useRcaData({ enabled = false, filters = {}, selectedIncidentId = null, onAutoSelect = null }) {
-  const [summary, setSummary] = useState(null);
   const [incidents, setIncidents] = useState([]);
   const [incidentsTotal, setIncidentsTotal] = useState(0);
   const [context, setContext] = useState(null);
@@ -19,7 +20,7 @@ export function useRcaData({ enabled = false, filters = {}, selectedIncidentId =
   const [backendUnavailable, setBackendUnavailable] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
 
-  const summaryAbortRef = useRef(null);
+  const listAbortRef = useRef(null);
   const contextAbortRef = useRef(null);
   const contextSeqRef = useRef(0);
   const haltedRef = useRef(false);
@@ -30,18 +31,14 @@ export function useRcaData({ enabled = false, filters = {}, selectedIncidentId =
   const selectedIdRef = useRef(selectedIncidentId);
   selectedIdRef.current = selectedIncidentId;
 
-  const fetchSummaryAndList = useCallback(async () => {
+  const fetchIncidentList = useCallback(async () => {
     if (haltedRef.current) return;
-    if (summaryAbortRef.current) summaryAbortRef.current.abort();
+    if (listAbortRef.current) listAbortRef.current.abort();
     const ctrl = new AbortController();
-    summaryAbortRef.current = ctrl;
+    listAbortRef.current = ctrl;
     try {
-      const [sum, list] = await Promise.all([
-        api.rcaSummary({ signal: ctrl.signal }),
-        api.rcaIncidents(filtersRef.current, { signal: ctrl.signal }),
-      ]);
+      const list = await api.rcaIncidents(filtersRef.current, { signal: ctrl.signal });
       if (ctrl.signal.aborted) return;
-      setSummary(sum);
       const items = Array.isArray(list?.items) ? list.items : [];
       setIncidents(items);
       setIncidentsTotal(typeof list?.total === 'number' ? list.total : items.length);
@@ -91,37 +88,41 @@ export function useRcaData({ enabled = false, filters = {}, selectedIncidentId =
 
   const refreshAll = useCallback(() => {
     haltedRef.current = false;
-    fetchSummaryAndList();
+    fetchIncidentList();
     if (selectedIdRef.current) fetchContext(selectedIdRef.current);
-  }, [fetchSummaryAndList, fetchContext]);
+  }, [fetchIncidentList, fetchContext]);
 
   // Refetch incident selector immediately whenever filters change
   const filterKey = JSON.stringify(filters);
   useEffect(() => {
     if (!enabled) return undefined;
     haltedRef.current = false;
-    fetchSummaryAndList();
+    fetchIncidentList();
     return undefined;
-  }, [enabled, filterKey, fetchSummaryAndList]);
+  }, [enabled, filterKey, fetchIncidentList]);
 
-  // Refetch incident context immediately when selectedIncidentId changes
+  // Clear stale context immediately and fetch fresh context on incident switch
   useEffect(() => {
-    if (!enabled || !selectedIncidentId) return undefined;
+    if (!enabled) return undefined;
+    if (!selectedIncidentId) {
+      setContext(null);
+      return undefined;
+    }
+    setContext((prev) => (
+      Number(prev?.incident?.incident_id) === Number(selectedIncidentId) ? prev : null
+    ));
     fetchContext(selectedIncidentId);
     return undefined;
   }, [enabled, selectedIncidentId, fetchContext]);
 
-  // 10s read-only polling + focus refresh + unmount cleanup
+  // Lightweight 20s selector polling (never polls completed RCA context or runs analysis)
   useEffect(() => {
     if (!enabled) return undefined;
     const id = setInterval(() => {
-      if (document.visibilityState === 'visible') fetchSummaryAndList();
-    }, 10000);
+      if (document.visibilityState === 'visible') fetchIncidentList();
+    }, 20000);
     const onFocus = () => {
-      if (document.visibilityState === 'visible') {
-        fetchSummaryAndList();
-        if (selectedIdRef.current) fetchContext(selectedIdRef.current);
-      }
+      if (document.visibilityState === 'visible') fetchIncidentList();
     };
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onFocus);
@@ -129,13 +130,12 @@ export function useRcaData({ enabled = false, filters = {}, selectedIncidentId =
       clearInterval(id);
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onFocus);
-      if (summaryAbortRef.current) summaryAbortRef.current.abort();
+      if (listAbortRef.current) listAbortRef.current.abort();
       if (contextAbortRef.current) contextAbortRef.current.abort();
     };
-  }, [enabled, fetchSummaryAndList, fetchContext]);
+  }, [enabled, fetchIncidentList]);
 
   return {
-    summary,
     incidents,
     incidentsTotal,
     context,

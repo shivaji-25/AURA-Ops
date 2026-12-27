@@ -9,8 +9,10 @@ from sqlalchemy.orm import Session
 from ..models.anomaly import Anomaly
 from ..models.evidence import EvidenceReference
 from ..models.incident import Incident
+from ..models.remediation import RecoveryApproval
 from ..models.root_cause_candidate import RcaAnalysis, RootCauseCandidate
 from ..models.service import Service
+from .incident_repo import EXCLUDED_TEST_SOURCES
 
 
 class RcaRepository:
@@ -71,25 +73,51 @@ class RcaRepository:
             ).all()
         )
 
-    def get_summary(self) -> dict[str, Any]:
+    def get_summary(self, *, operational_only: bool = False, linked_approval_only: bool = False) -> dict[str, Any]:
         """Full-dataset SQL aggregates across all persisted RCA runs and candidates."""
-        total_analyses = int(self.db.scalar(select(func.count(RcaAnalysis.id))) or 0)
-        incidents_analyzed = int(self.db.scalar(select(func.count(func.distinct(RcaAnalysis.incident_id)))) or 0)
+        analysis_filters: list[Any] = []
+        ev_filters: list[Any] = [EvidenceReference.is_available.is_(True)]
+        cand_filters: list[Any] = []
+        if operational_only or linked_approval_only:
+            inc_q = select(Incident.incident_id)
+            if operational_only:
+                inc_q = inc_q.where(
+                    Incident.source.notin_(EXCLUDED_TEST_SOURCES),
+                    or_(Incident.created_by.is_(None), ~Incident.created_by.like("%-inttest")),
+                )
+            if linked_approval_only:
+                inc_q = inc_q.where(Incident.incident_id.in_(select(RecoveryApproval.incident_id)))
+            analysis_filters.append(RcaAnalysis.incident_id.in_(inc_q))
+            ev_filters.append(EvidenceReference.incident_id.in_(inc_q))
+            cand_filters.append(
+                RootCauseCandidate.analysis_ref_id.in_(
+                    select(RcaAnalysis.id).where(RcaAnalysis.incident_id.in_(inc_q))
+                )
+            )
+
+        total_analyses = int(self.db.scalar(select(func.count(RcaAnalysis.id)).where(*analysis_filters)) or 0)
+        incidents_analyzed = int(
+            self.db.scalar(select(func.count(func.distinct(RcaAnalysis.incident_id))).where(*analysis_filters)) or 0
+        )
 
         by_status: dict[str, int] = {}
         for st, cnt in self.db.execute(
-            select(RcaAnalysis.analysis_status, func.count(RcaAnalysis.id)).group_by(RcaAnalysis.analysis_status)
+            select(RcaAnalysis.analysis_status, func.count(RcaAnalysis.id))
+            .where(*analysis_filters)
+            .group_by(RcaAnalysis.analysis_status)
         ).all():
             by_status[str(st)] = int(cnt)
 
         by_version: dict[str, int] = {}
         for ver, cnt in self.db.execute(
-            select(RcaAnalysis.ranking_version, func.count(RcaAnalysis.id)).group_by(RcaAnalysis.ranking_version)
+            select(RcaAnalysis.ranking_version, func.count(RcaAnalysis.id))
+            .where(*analysis_filters)
+            .group_by(RcaAnalysis.ranking_version)
         ).all():
             by_version[str(ver)] = int(cnt)
 
         durations: list[float] = []
-        for (timings,) in self.db.execute(select(RcaAnalysis.timings_json)).all():
+        for (timings,) in self.db.execute(select(RcaAnalysis.timings_json).where(*analysis_filters)).all():
             if isinstance(timings, dict) and timings.get("total_ms") is not None:
                 try:
                     durations.append(float(timings["total_ms"]))
@@ -97,16 +125,19 @@ class RcaRepository:
                     pass
         avg_duration_ms = round(sum(durations) / len(durations), 2) if durations else None
 
-        total_candidates = int(self.db.scalar(select(func.count(RootCauseCandidate.candidate_id))) or 0)
+        total_candidates = int(
+            self.db.scalar(select(func.count(RootCauseCandidate.candidate_id)).where(*cand_filters)) or 0
+        )
         tied_candidates = int(
-            self.db.scalar(select(func.count(RootCauseCandidate.candidate_id)).where(RootCauseCandidate.is_tied.is_(True)))
+            self.db.scalar(
+                select(func.count(RootCauseCandidate.candidate_id)).where(
+                    RootCauseCandidate.is_tied.is_(True), *cand_filters
+                )
+            )
             or 0
         )
         available_evidence = int(
-            self.db.scalar(
-                select(func.count(EvidenceReference.evidence_id)).where(EvidenceReference.is_available.is_(True))
-            )
-            or 0
+            self.db.scalar(select(func.count(EvidenceReference.evidence_id)).where(*ev_filters)) or 0
         )
 
         # Latest run per incident — count incidents whose latest run is INSUFFICIENT_EVIDENCE or has top-1 tie
@@ -138,11 +169,18 @@ class RcaRepository:
         status: str | None = None,
         start_utc: datetime | None = None,
         end_utc: datetime | None = None,
+        operational_only: bool = False,
+        linked_approval_only: bool = False,
         limit: int = 20,
         offset: int = 0,
     ) -> tuple[list[dict[str, Any]], int]:
         """Paginated incident selector enriched without N+1 queries."""
         filters = []
+        if operational_only:
+            filters.append(Incident.source.notin_(EXCLUDED_TEST_SOURCES))
+            filters.append(or_(Incident.created_by.is_(None), ~Incident.created_by.like("%-inttest")))
+        if linked_approval_only:
+            filters.append(Incident.incident_id.in_(select(RecoveryApproval.incident_id)))
         if service_id is not None:
             filters.append(Incident.primary_service_id == service_id)
         if severity and severity != "ALL":

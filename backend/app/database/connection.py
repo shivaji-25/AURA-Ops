@@ -3,11 +3,35 @@ from __future__ import annotations
 from collections.abc import Generator
 from functools import lru_cache
 
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, create_engine, event, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from ..core.config import get_settings
+
+AUDIT_MYSQL_LOCK_NAME = "aura_ops_audit_chain"
+
+
+def _attach_audit_lock_cleanup(engine: Engine) -> None:
+    """Release transaction-scoped MySQL audit advisory lock on exact pooled connection checkin.
+
+    Ensures GET_LOCK('aura_ops_audit_chain') stays held across flush() until after the
+    caller's commit()/rollback()/close() returns the connection, preventing chain forks
+    without risking orphaned locks on the pool.
+    """
+
+    @event.listens_for(engine, "checkin")
+    def _release_pending_audit_lock(dbapi_connection, connection_record) -> None:
+        if connection_record is None or not connection_record.info.pop("aura_audit_lock_held", False):
+            return
+        if dbapi_connection is None:
+            return
+        try:
+            with dbapi_connection.cursor() as cur:
+                cur.execute("SELECT RELEASE_LOCK(%s)", (AUDIT_MYSQL_LOCK_NAME,))
+                cur.fetchall()
+        except Exception:
+            pass
 
 
 def _build_engine(database_url: str) -> Engine:
@@ -19,7 +43,7 @@ def _build_engine(database_url: str) -> Engine:
             echo=settings.db_echo,
             future=True,
         )
-    return create_engine(
+    engine = create_engine(
         database_url,
         pool_size=settings.db_pool_size,
         max_overflow=settings.db_max_overflow,
@@ -29,6 +53,9 @@ def _build_engine(database_url: str) -> Engine:
         echo=settings.db_echo,
         future=True,
     )
+    if database_url.startswith("mysql"):
+        _attach_audit_lock_cleanup(engine)
+    return engine
 
 
 @lru_cache(maxsize=1)

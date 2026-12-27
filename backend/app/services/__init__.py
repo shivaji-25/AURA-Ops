@@ -4,8 +4,15 @@ from .detection_scheduler import DetectionScheduler
 from .diagnostics_service import DiagnosticsService
 from .evidence_service import EvidenceService
 from .incident_service import ALLOWED_TRANSITIONS, IncidentService
+from .incident_workflow_service import (
+    IncidentWorkflowService,
+    get_automation_enabled,
+    reset_automation_override,
+    set_automation_enabled,
+)
 from .invariant_scheduler import InvariantScheduler, release_db_lock, try_acquire_db_lock
 from .invariant_service import InvariantService
+from .notification_service import DisabledEmailTransport, LocalTestEmailTransport, NotificationService
 from .rca_service import RcaService
 from .realtime_health_monitor import (
     HealthMonitorConfig,
@@ -17,6 +24,7 @@ from .realtime_health_monitor import (
 )
 from .remediation_service import RemediationService
 from .service_registry import ServiceRegistryService
+from .severity_policy import SeverityClassification, classify_incident_severity
 from .telemetry_service import TelemetryService
 
 __all__ = [
@@ -27,8 +35,15 @@ __all__ = [
     "EvidenceService",
     "ALLOWED_TRANSITIONS",
     "IncidentService",
+    "IncidentWorkflowService",
+    "get_automation_enabled",
+    "set_automation_enabled",
+    "reset_automation_override",
     "InvariantScheduler",
     "InvariantService",
+    "NotificationService",
+    "DisabledEmailTransport",
+    "LocalTestEmailTransport",
     "release_db_lock",
     "try_acquire_db_lock",
     "RcaService",
@@ -40,5 +55,7 @@ __all__ = [
     "compute_impact_map",
     "RemediationService",
     "ServiceRegistryService",
+    "SeverityClassification",
+    "classify_incident_severity",
     "TelemetryService",
 ]

@@ -20,8 +20,17 @@ from ...schemas.anomaly import (
     DetectionRunRequest,
     DetectionRunResponse,
     DetectionTrainRequest,
-)
+)   
 from ...schemas.common import PaginatedResponse
+from ...schemas.responses import (
+    AnomalyAnalyticsResponse,
+    AnomalyDetailsResponse,
+    AnomalyTimelineResponse,
+    DetectionBaselinesResponse,
+    DetectionModelsResponse,
+    DetectionStatusResponse,
+    DetectionTrainResponse,
+)
 from ...services import AnomalyService, TelemetryService
 from ...services.telemetry_service import _step_for_window
 from ..deps import (
@@ -31,8 +40,8 @@ from ..deps import (
     get_detection_scheduler,
     get_telemetry_service,
     require_admin,
+    require_monitoring_reader,
     require_operator,
-    require_viewer,
 )
 
 anomalies_router = APIRouter(prefix="/anomalies", tags=["anomalies"])
@@ -60,13 +69,13 @@ def _enrich_dto(row: Any, svc_names: dict[int, str]) -> AnomalyDto:
 
 @anomalies_router.get("/summary", response_model=AnomalySummaryDto, summary="Aggregate anomaly counts")
 def anomaly_summary(
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_monitoring_reader),
     svc: AnomalyService = Depends(get_anomaly_service),
 ) -> AnomalySummaryDto:
     return AnomalySummaryDto(**svc.get_summary())
 
 
-@anomalies_router.get("/analytics", summary="Full-dataset anomaly KPIs and chart distributions")
+@anomalies_router.get("/analytics", response_model=AnomalyAnalyticsResponse, summary="Full-dataset anomaly KPIs and chart distributions")
 def anomaly_analytics(
     service_id: int | None = Query(default=None),
     severity: str | None = Query(default=None),
@@ -77,7 +86,7 @@ def anomaly_analytics(
     q: str | None = Query(default=None, max_length=128),
     from_utc: datetime | None = Query(default=None),
     to_utc: datetime | None = Query(default=None),
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_monitoring_reader),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     data = AnomalyRepository(db).get_analytics(
@@ -95,12 +104,12 @@ def anomaly_analytics(
     return data
 
 
-@anomalies_router.get("/timeline", summary="Real Prometheus metric series overlaid with anomaly markers")
+@anomalies_router.get("/timeline", response_model=AnomalyTimelineResponse, summary="Real Prometheus metric series overlaid with anomaly markers")
 def anomaly_timeline(
     service: str = Query(default="api-gateway"),
     metric_key: str = Query(default="http_latency_p95"),
     window_minutes: int = Query(default=60, ge=5, le=1440),
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_monitoring_reader),
     db: Session = Depends(get_db),
     telemetry: TelemetryService = Depends(get_telemetry_service),
 ) -> dict[str, Any]:
@@ -168,7 +177,7 @@ def anomaly_timeline(
     }
 
 
-@anomalies_router.get("/export", summary="Export filtered anomalies as CSV (formula-injection safe)")
+@anomalies_router.get("/export", response_class=PlainTextResponse, summary="Export filtered anomalies as CSV (formula-injection safe)")
 def export_anomalies_csv(
     service_id: int | None = Query(default=None),
     severity: str | None = Query(default=None),
@@ -179,7 +188,7 @@ def export_anomalies_csv(
     q: str | None = Query(default=None, max_length=128),
     from_utc: datetime | None = Query(default=None),
     to_utc: datetime | None = Query(default=None),
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_monitoring_reader),
     db: Session = Depends(get_db),
 ) -> PlainTextResponse:
     repo = AnomalyRepository(db)
@@ -234,7 +243,7 @@ def anomalies_by_service(
     service_id: int,
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_monitoring_reader),
     db: Session = Depends(get_db),
 ) -> PaginatedResponse[AnomalyDto]:
     repo = AnomalyRepository(db)
@@ -260,7 +269,7 @@ def list_anomalies(
     sort_dir: str = Query(default="desc"),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_monitoring_reader),
     db: Session = Depends(get_db),
 ) -> PaginatedResponse[AnomalyDto]:
     repo = AnomalyRepository(db)
@@ -285,10 +294,10 @@ def list_anomalies(
     return PaginatedResponse(items=[_enrich_dto(i, svc_names) for i in items], total=total, limit=limit, offset=offset)
 
 
-@anomalies_router.get("/{anomaly_id}/details", summary="Full anomaly investigation drawer payload")
+@anomalies_router.get("/{anomaly_id}/details", response_model=AnomalyDetailsResponse, summary="Full anomaly investigation drawer payload")
 def get_anomaly_details(
     anomaly_id: int,
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_monitoring_reader),
     db: Session = Depends(get_db),
     telemetry: TelemetryService = Depends(get_telemetry_service),
 ) -> dict[str, Any]:
@@ -391,7 +400,7 @@ def get_anomaly_details(
 @anomalies_router.get("/{anomaly_id}", response_model=AnomalyDto, summary="Get single anomaly detail")
 def get_anomaly(
     anomaly_id: int,
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_monitoring_reader),
     db: Session = Depends(get_db),
 ) -> AnomalyDto:
     repo = AnomalyRepository(db)
@@ -401,29 +410,29 @@ def get_anomaly(
     return _enrich_dto(row, repo.service_names_map())
 
 
-@detection_router.get("/status", summary="Get anomaly detection engine and scheduler status")
+@detection_router.get("/status", response_model=DetectionStatusResponse, summary="Get anomaly detection engine and scheduler status")
 def detection_status(
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_monitoring_reader),
     engine=Depends(get_detection_engine),
     scheduler=Depends(get_detection_scheduler),
 ) -> dict[str, Any]:
     return {"engine": engine.metadata(), "scheduler": scheduler.status()}
 
 
-@detection_router.get("/baselines", summary="Compute rolling baseline snapshot for monitored services")
+@detection_router.get("/baselines", response_model=DetectionBaselinesResponse, summary="Compute rolling baseline snapshot for monitored services")
 def detection_baselines(
     window_minutes: int = Query(default=15, ge=5, le=60),
     step_sec: int = Query(default=15, ge=5, le=300),
     service_name: str | None = Query(default=None),
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_monitoring_reader),
     svc: AnomalyService = Depends(get_anomaly_service),
 ) -> dict[str, Any]:
     return {"window_minutes": window_minutes, "baselines": svc.compute_baselines_snapshot(window_minutes=window_minutes, step_sec=step_sec, service_name=service_name)}
 
 
-@detection_router.get("/models", summary="List Isolation Forest model readiness and versions")
+@detection_router.get("/models", response_model=DetectionModelsResponse, summary="List Isolation Forest model readiness and versions")
 def detection_models(
-    _: Principal = Depends(require_viewer),
+    _: Principal = Depends(require_monitoring_reader),
     engine=Depends(get_detection_engine),
 ) -> dict[str, Any]:
     return {"models": engine.iforest.list_models()}
@@ -444,7 +453,7 @@ def run_detection(
     return DetectionRunResponse(**res)
 
 
-@detection_router.post("/train", summary="Train Isolation Forest models from real historical telemetry")
+@detection_router.post("/train", response_model=DetectionTrainResponse, summary="Train Isolation Forest models from real historical telemetry")
 def train_models(
     req: DetectionTrainRequest,
     _: Principal = Depends(require_admin),

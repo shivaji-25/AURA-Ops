@@ -39,11 +39,10 @@ class BusinessEvidenceCollector:
         if self.prometheus is None:
             return "UNKNOWN"
         try:
-            res = self.prometheus.query_metric(service_name, "service_up")
-            if not res.available or not res.samples:
+            res = self.prometheus.query_instant(service_name, "service_up")
+            if getattr(res, "data_quality_status", None) != "VALID" or res.metric_value is None:
                 return "UNKNOWN"
-            val = res.samples[0].value
-            return "NORMAL" if val == 1.0 else "DEGRADED"
+            return "NORMAL" if float(res.metric_value) == 1.0 else "DEGRADED"
         except Exception:
             return "UNKNOWN"
 

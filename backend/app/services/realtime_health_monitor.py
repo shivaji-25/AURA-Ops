@@ -12,7 +12,7 @@ from typing import Any, Callable
 import uuid
 
 import httpx
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from ..adapters import AdapterUnavailableError, PrometheusAdapter
@@ -441,7 +441,16 @@ class RealtimeHealthMonitor:
         self._session_factory = session_factory
         self._prometheus = prometheus
         self._mysql_ping_fn = mysql_ping_fn
-        self._http_probe_fn = http_probe_fn or _default_http_probe
+        self._probe_client: httpx.Client | None = None
+        if http_probe_fn is not None:
+            self._http_probe_fn = http_probe_fn
+        else:
+            self._probe_client = httpx.Client(
+                timeout=config.timeout_sec,
+                follow_redirects=False,
+                limits=httpx.Limits(max_connections=8, max_keepalive_connections=6, keepalive_expiry=30.0),
+            )
+            self._http_probe_fn = self._pooled_http_probe
         if incident_cooldown_sec is not None:
             self.config = HealthMonitorConfig(**{**config.__dict__, "incident_cooldown_sec": incident_cooldown_sec})
 
@@ -538,10 +547,46 @@ class RealtimeHealthMonitor:
             if session is not None:
                 session.close()
 
+    def _pooled_http_probe(self, url: str, timeout_sec: float) -> tuple[bool, float | None, str | None]:
+        """Reuse a persistent keep-alive HTTPX client across probe cycles to eliminate SSL/socket churn."""
+        if self._probe_client is None or self._probe_client.is_closed:
+            self._probe_client = httpx.Client(
+                timeout=self.config.timeout_sec,
+                follow_redirects=False,
+                limits=httpx.Limits(max_connections=8, max_keepalive_connections=6, keepalive_expiry=30.0),
+            )
+        start = time.perf_counter()
+        try:
+            resp = self._probe_client.get(url, timeout=timeout_sec)
+            latency_ms = round((time.perf_counter() - start) * 1000.0, 2)
+            if resp.status_code < 500:
+                return True, latency_ms, None
+            return False, latency_ms, f"HTTP {resp.status_code}"
+        except Exception as exc:
+            latency_ms = round((time.perf_counter() - start) * 1000.0, 2)
+            return False, latency_ms, type(exc).__name__
+
+    def close(self) -> None:
+        if self._probe_client is not None and not self._probe_client.is_closed:
+            try:
+                self._probe_client.close()
+            except Exception:
+                pass
+        prom_close = getattr(self._prometheus, "close", None)
+        if callable(prom_close):
+            try:
+                prom_close()
+            except Exception:
+                pass
+
     def _load_open_incident_counts(self, session: Session) -> dict[int, int]:
         rows = (
             session.query(Incident.primary_service_id, func.count(Incident.incident_id))
-            .filter(Incident.status.in_(("OPEN", "INVESTIGATING", "AWAITING_APPROVAL", "REMEDIATING", "VERIFYING", "ESCALATED")))
+            .filter(
+                Incident.status.in_(("OPEN", "INVESTIGATING", "AWAITING_APPROVAL", "REMEDIATING", "VERIFYING", "ESCALATED")),
+                Incident.source.notin_(("MANUAL_TEST", "SIMULATED", "FIXTURE")),
+                or_(Incident.created_by.is_(None), ~Incident.created_by.like("%-inttest")),
+            )
             .group_by(Incident.primary_service_id)
             .all()
         )
@@ -562,16 +607,16 @@ class RealtimeHealthMonitor:
         )
 
     async def stop(self) -> None:
-        if self._task is None:
-            return
-        self._stop_event.set()
-        self._task.cancel()
-        try:
-            await self._task
-        except asyncio.CancelledError:
-            pass
-        self._task = None
-        logger.info("Real-time health monitor stopped", extra={"operation": "health_monitor_stop"})
+        if self._task is not None:
+            self._stop_event.set()
+            self._task.cancel()
+            try:
+                await self._task
+            except asyncio.CancelledError:
+                pass
+            self._task = None
+            logger.info("Real-time health monitor stopped", extra={"operation": "health_monitor_stop"})
+        self.close()
 
     async def _loop(self) -> None:
         while not self._stop_event.is_set():
@@ -1159,6 +1204,29 @@ class RealtimeHealthMonitor:
                 "last_success_at": last_ok,
             },
         )
+        # Immediate non-blocking alert persisted BEFORE RCA runs (graceful if migration 0009 pending).
+        try:
+            from .notification_service import NotificationService
+
+            NotificationService(session).emit_alert(
+                incident_id=inc.incident_id,
+                service_name=svc.name,
+                event_type="INCIDENT_DETECTED",
+                severity=severity,
+                title=f"{severity} INCIDENT: {_display_name(svc.name)} unavailable",
+                summary=redact_text(reason, 500),
+                impact_summary=f"Customers may be unable to reach {_display_name(svc.name)}.",
+                recommended_action="Investigate logs, metrics, and dependencies before approving recovery.",
+                recovery_risk="HIGH" if severity == "CRITICAL" else "MEDIUM",
+                approval_required=True,
+                destination_role="ADMIN",
+                first_observed_at=now,
+                actor_id="health-monitor",
+                actor_role=Role.SYSTEM_AGENT.value,
+                commit=False,
+            )
+        except Exception as exc:
+            logger.warning(f"Immediate alert deferred: {type(exc).__name__}")
         return inc
 
     def _resolve_availability_incident(
@@ -1213,6 +1281,25 @@ class RealtimeHealthMonitor:
                 "rationale": f"Verified recovery after {self.config.recovery_threshold} consecutive healthy checks.",
             },
         )
+        try:
+            from .notification_service import NotificationService
+
+            NotificationService(session).emit_alert(
+                incident_id=inc.incident_id,
+                service_name=svc.name,
+                event_type="RECOVERY_VERIFIED",
+                severity="LOW",
+                title=f"Recovered: {_display_name(svc.name)} is UP ({dt_label} observed downtime)",
+                summary=f"Passed {self.config.recovery_threshold} consecutive healthy checks (spontaneous/external recovery; no container restart performed by AURA-Ops).",
+                destination_role="ADMIN",
+                first_observed_at=now,
+                actor_id="health-monitor",
+                actor_role=Role.SYSTEM_AGENT.value,
+                send_email_if_major=False,
+                commit=False,
+            )
+        except Exception as exc:
+            logger.warning(f"Recovery alert deferred: {type(exc).__name__}")
         return inc
 
     def get_snapshot(self) -> dict[str, Any]:

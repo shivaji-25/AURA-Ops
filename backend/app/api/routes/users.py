@@ -107,7 +107,23 @@ def update_user(
         role_val = req.role.upper()
         if role_val not in _ASSIGNABLE_ROLES:
             raise HTTPException(status_code=400, detail=f"Invalid role '{req.role}'.")
-        user.role = role_val
+        if user.username == principal.subject and role_val != "ADMIN":
+            raise HTTPException(status_code=400, detail="Administrators cannot remove their own ADMIN role.")
+    removing_admin = (
+        user.role == "ADMIN"
+        and user.is_active
+        and ((req.role is not None and req.role.upper() != "ADMIN") or req.is_active is False)
+    )
+    if removing_admin:
+        active_admins = (
+            db.query(AuraOpsUser)
+            .filter(AuraOpsUser.role == "ADMIN", AuraOpsUser.is_active.is_(True))
+            .count()
+        )
+        if active_admins <= 1:
+            raise HTTPException(status_code=400, detail="Cannot remove or deactivate the last active administrator.")
+    if req.role is not None:
+        user.role = req.role.upper()
     if req.is_active is not None:
         user.is_active = req.is_active
 

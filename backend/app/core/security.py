@@ -122,16 +122,23 @@ def decode_access_token(
     return payload
 
 
-def _is_token_revoked(db: Session | None, jti: str | None) -> bool:
+def _is_token_revoked(db: Session | None, jti: str | None, *, app_env: str = "development") -> bool:
     if db is None or not jti:
         return False
     try:
         from ..models.user import RevokedToken
 
         return db.query(RevokedToken).filter(RevokedToken.jti == jti).first() is not None
-    except Exception:
-        # Fail-open only if revoked_tokens table does not exist in older isolated unit-test fixtures
-        return False
+    except Exception as exc:
+        # Fail-open ONLY in isolated testing mode when SQLite fixture omits revoked_tokens.
+        # In development and production, ALWAYS fail closed (HTTP 503).
+        msg = str(exc).lower()
+        if app_env == "testing" and "no such table" in msg and "revoked_tokens" in msg:
+            return False
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication revocation store unavailable.",
+        ) from exc
 
 
 def extract_token_and_source(
@@ -176,7 +183,7 @@ def get_current_principal(
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
 
-    if _is_token_revoked(db, claims.get("jti")):
+    if _is_token_revoked(db, claims.get("jti"), app_env=cfg.app_env):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Session token has been revoked.",
@@ -193,7 +200,39 @@ def get_current_principal(
                 detail="Missing or invalid CSRF token.",
             )
 
-    return Principal(subject=str(claims["sub"]), role=Role(str(claims["role"])))
+    # Re-validate human user status and current role from aura_ops_users so deactivated
+    # or role-changed accounts cannot retain stale privileges via existing JWTs.
+    sub = str(claims["sub"])
+    token_role = Role(str(claims["role"]))
+    if token_role != Role.SYSTEM_AGENT and db is not None:
+        try:
+            from ..models.user import AuraOpsUser
+
+            db_user = db.query(AuraOpsUser).filter(AuraOpsUser.username == sub).first()
+        except Exception:
+            db_user = None
+        if db_user is not None:
+            if not db_user.is_active:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Account is deactivated.",
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
+            try:
+                effective_role = Role(str(db_user.role).upper())
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Invalid account role.",
+                ) from exc
+            if effective_role == Role.SYSTEM_AGENT:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Internal engine role cannot be assigned to human users.",
+                )
+            return Principal(subject=sub, role=effective_role)
+
+    return Principal(subject=sub, role=token_role)
 
 
 def require_roles(*allowed_roles: Role):

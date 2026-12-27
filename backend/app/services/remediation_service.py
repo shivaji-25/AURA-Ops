@@ -236,10 +236,15 @@ class RemediationService:
         rationale: str,
         principal: Principal,
     ) -> RecoveryApproval:
-        if principal.role not in (Role.APPROVER, Role.ADMIN):
-            raise HTTPException(status_code=403, detail="Only APPROVER or ADMIN can decide approvals.")
+        if principal.role != Role.APPROVER:
+            raise HTTPException(status_code=403, detail="Only APPROVER can decide approvals.")
 
-        apr = self.db.query(RecoveryApproval).filter(RecoveryApproval.approval_id == approval_id).first()
+        apr = (
+            self.db.query(RecoveryApproval)
+            .filter(RecoveryApproval.approval_id == approval_id)
+            .with_for_update()
+            .first()
+        )
         if apr is None:
             raise HTTPException(status_code=404, detail=f"Approval {approval_id} not found.")
         if apr.status != ApprovalStatus.PENDING.value:
@@ -280,6 +285,52 @@ class RemediationService:
         self.db.refresh(apr)
         return apr
 
+    def request_further_investigation(
+        self,
+        approval_id: int,
+        *,
+        rationale: str,
+        principal: Principal,
+    ) -> RecoveryApproval:
+        """Decline premature approval and return incident to INVESTIGATING status."""
+        if principal.role != Role.APPROVER:
+            raise HTTPException(status_code=403, detail="Only APPROVER can request investigation.")
+        apr = (
+            self.db.query(RecoveryApproval)
+            .filter(RecoveryApproval.approval_id == approval_id)
+            .with_for_update()
+            .first()
+        )
+        if apr is None:
+            raise HTTPException(status_code=404, detail=f"Approval {approval_id} not found.")
+        if apr.status != ApprovalStatus.PENDING.value:
+            raise HTTPException(status_code=409, detail=f"Approval already in terminal state '{apr.status}'.")
+
+        now_naive = datetime.now(timezone.utc).replace(tzinfo=None)
+        apr.status = ApprovalStatus.REJECTED.value
+        apr.decided_by = principal.subject
+        apr.rationale = f"[INVESTIGATION_REQUESTED] {rationale}"
+        apr.decided_at = now_naive
+
+        inc = self.db.query(Incident).filter(Incident.incident_id == apr.incident_id).first()
+        if inc is not None and inc.status in ("OPEN", "AWAITING_APPROVAL"):
+            inc.status = "INVESTIGATING"
+            inc.updated_at = now_naive
+
+        self.audit.record(
+            actor_id=principal.subject,
+            actor_role=principal.role.value,
+            event_type="APPROVAL_INVESTIGATION_REQUESTED",
+            entity_type="recovery_approval",
+            entity_id=apr.approval_uid,
+            outcome="INVESTIGATING",
+            incident_id=apr.incident_id,
+            metadata={"action_id": apr.action_id, "rationale": rationale},
+        )
+        self.db.commit()
+        self.db.refresh(apr)
+        return apr
+
     def simulate(
         self,
         action_id: int,
@@ -289,6 +340,8 @@ class RemediationService:
         simulate_rollback_failure: bool = False,
         principal: Principal,
     ) -> tuple[RecoveryExecution, RecoveryVerification]:
+        if principal.role not in (Role.OPERATOR, Role.SYSTEM_AGENT):
+            raise HTTPException(status_code=403, detail="Only OPERATOR or AURA-Ops Engine can run simulation.")
         action = self.db.query(RemediationAction).filter(RemediationAction.action_id == action_id).first()
         if action is None:
             raise HTTPException(status_code=404, detail=f"Recommendation {action_id} not found.")
@@ -399,6 +452,24 @@ class RemediationService:
                 "is_real_execution": False,
             },
         )
+        if ver_row.status in ("VERIFIED_FAILURE", "INCONCLUSIVE", "PARTIAL_RECOVERY"):
+            from .notification_service import NotificationService
+
+            NotificationService(self.db).emit_alert(
+                incident_id=action.incident_id,
+                service_name=action.target_service_name,
+                event_type="RECOVERY_FAILED",
+                severity="HIGH",
+                title=f"Recovery verification {ver_row.status} on {action.target_service_name}",
+                summary=f"{ver_row.summary} {rb.summary} Automated retries stopped; escalated for human review.",
+                recommended_action="ESCALATE_TO_OPERATOR",
+                recovery_risk=action.risk_level,
+                approval_required=True,
+                destination_role="ADMIN",
+                actor_id=principal.subject,
+                actor_role=principal.role.value,
+                commit=False,
+            )
         self.db.commit()
         self.db.refresh(exec_row)
         self.db.refresh(ver_row)

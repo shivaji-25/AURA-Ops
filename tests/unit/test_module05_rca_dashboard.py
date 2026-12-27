@@ -131,6 +131,9 @@ def test_module05_live_rca_apis_rbac_compare_and_export() -> None:
     assert r_ctx.status_code == 200
     ctx = r_ctx.json()
     assert ctx["incident"]["incident_id"] == inc_id
+    assert "first_abnormal_observed_at" in ctx
+    assert "first_abnormal_source" in ctx
+    assert isinstance(ctx.get("missing_evidence_count"), int)
     assert ctx["dependency_graph"]["node_count"] == 9
     assert ctx["dependency_graph"]["edge_count"] == 18
     assert "cinebook-app-obs" in ctx["grafana_url"]
@@ -158,3 +161,9 @@ def test_module05_live_rca_apis_rbac_compare_and_export() -> None:
         t_id = ctx["history"][0]["analysis_id"]
         rcmp = client.get(f"/api/v1/rca/compare?base_id={b_id}&target_id={t_id}", headers=hdr)
         assert rcmp.status_code == 200 and "diffs" in rcmp.json()
+
+    # operational_only=true excludes MANUAL_TEST/SIMULATED/FIXTURE while preserving DB records
+    op_sel = client.get("/api/v1/rca/incidents?operational_only=true&limit=25", headers=hdr).json()
+    assert all(i["source"] not in ("MANUAL_TEST", "SIMULATED", "FIXTURE") for i in op_sel["items"])
+    op_sum = client.get("/api/v1/rca/summary?operational_only=true", headers=hdr).json()
+    assert op_sum["total_analyses"] <= sdata["total_analyses"]

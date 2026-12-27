@@ -338,3 +338,9 @@ def test_incident_creation_dedup_audit_and_api_rbac() -> None:
     assert body["status"] == "FAILED"
     assert body["anomaly_kind"] == "BEHAVIORAL_ANOMALY"
     assert body["incident_id"] is not None
+
+    # operational_only=true excludes FIXTURE/SIMULATED/MANUAL_TEST while preserving DB rows
+    assert client.get("/api/v1/invariants/summary", headers=tok_v).json()["total_evaluations"] == 1
+    assert client.get("/api/v1/invariants/summary?operational_only=true", headers=tok_v).json()["total_evaluations"] == 0
+    assert len(client.get("/api/v1/invariants/evaluations?operational_only=true", headers=tok_v).json()) == 0
+    assert len(client.get("/api/v1/invariants/violations?operational_only=true", headers=tok_v).json()) == 0
