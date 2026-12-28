@@ -94,6 +94,7 @@ class EvidenceEvaluator:
                     or (cand.cause_category == "DB_POOL_EXHAUSTION" and ("hikari" in mk or "db_pool" in mk))
                     or (cand.cause_category == "EXCESSIVE_LOAD" and ("request_rate" in mk or "thread" in mk))
                     or (cand.cause_category == "DOWNSTREAM_LATENCY" and "latency" in mk)
+                    or (cand.cause_category == "SERVICE_UNAVAILABLE" and ("service_up" in mk or "unavailable" in mk or "health" in mk))
                 )
                 if matched:
                     _add(

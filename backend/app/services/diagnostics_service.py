@@ -73,9 +73,13 @@ class DiagnosticsService:
         self.tempo = tempo
 
     def _available_sources(self) -> set[str]:
+        from ..core.config import get_settings
+
         avail: set[str] = set()
         if self.prometheus.health_check():
             avail.add("PROMETHEUS")
+            avail.add("HTTP_HEALTH")
+        elif get_settings().health_native_probe_fallback:
             avail.add("HTTP_HEALTH")
         if self.loki.health_check():
             avail.add("LOKI")

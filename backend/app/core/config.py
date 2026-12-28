@@ -98,6 +98,9 @@ class Settings(BaseSettings):
     health_alloy_url: str = "http://127.0.0.1:12345"
     health_otel_collector_url: str = ""  # Internal-only by default (4317/4318 not published)
     health_incident_cooldown_seconds: int = Field(default=60, ge=10, le=3600)
+    health_native_probe_fallback: bool = True  # No-Docker mode: direct TCP/HTTP probes when Prometheus is unreachable
+    health_native_probe_host: str = "127.0.0.1"
+    health_auto_orchestrate_on_down: bool = True  # Auto-run RCA -> Diagnostics -> Recommend -> Audit when a service drops
 
     # Phase 13 — Notification Engine & Low-Risk Automation Controls (SIMULATION_ONLY)
     notification_email_mode: Literal["disabled", "local_test"] = "disabled"

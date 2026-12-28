@@ -95,7 +95,34 @@ class ReadOnlyProbeExecutor:
                 ext_ref = sig.external_ref
                 vol_bytes = len(sig.summary_redacted.encode("utf-8"))
                 if not sig.is_available or sig.metric_value is None:
-                    exec_st, out_lbl, msg = ProbeExecStatus.UNAVAILABLE, ProbeOutcome.INCONCLUSIVE, "scrape availability missing"
+                    # Honest native TCP fallback in No-Docker (no Prometheus) mode
+                    from ..core.config import get_settings
+                    from ..services.service_registry import VERIFIED_CINEBOOK_SERVICES
+                    import socket
+
+                    cfg = get_settings()
+                    spec = next((x for x in VERIFIED_CINEBOOK_SERVICES if x["name"] == target_service), None)
+                    port = spec.get("port") if spec else None
+                    if cfg.health_native_probe_fallback and port:
+                        host = cfg.health_native_probe_host
+                        t_p = time.perf_counter()
+                        try:
+                            with socket.create_connection((host, int(port)), timeout=0.6):
+                                lat_ms = round((time.perf_counter() - t_p) * 1000.0, 2)
+                            ext_ref = f"probe://native_tcp_probe/{target_service}:{port}"
+                            exec_st = ProbeExecStatus.SUCCESS
+                            out_lbl = ProbeOutcome.ELEVATED if lat_ms >= 200.0 else ProbeOutcome.NORMAL
+                            msg = f"{target_service} native TCP {host}:{port} reachable ({lat_ms} ms; no Prometheus)"
+                            vol_bytes = len(msg.encode("utf-8"))
+                        except OSError as exc:
+                            lat_ms = round((time.perf_counter() - t_p) * 1000.0, 2)
+                            ext_ref = f"probe://native_tcp_probe/{target_service}:{port}"
+                            exec_st = ProbeExecStatus.SUCCESS
+                            out_lbl = ProbeOutcome.CRITICAL
+                            msg = f"{target_service} native TCP {host}:{port} unreachable ({type(exc).__name__}, {lat_ms} ms)"
+                            vol_bytes = len(msg.encode("utf-8"))
+                    else:
+                        exec_st, out_lbl, msg = ProbeExecStatus.UNAVAILABLE, ProbeOutcome.INCONCLUSIVE, "scrape availability missing"
                 elif float(sig.metric_value) >= 1.0:
                     exec_st, out_lbl, msg = ProbeExecStatus.SUCCESS, ProbeOutcome.NORMAL, f"{target_service} up=1"
                 else:

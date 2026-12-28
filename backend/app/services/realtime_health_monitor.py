@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 import logging
+import socket
 import threading
 import time
 from typing import Any, Callable
@@ -20,6 +21,7 @@ from ..adapters.prometheus import PrometheusTargetSnapshot
 from ..core.redaction import redact_text
 from ..core.security import Role
 from ..database.base import utc_now_naive
+from ..detection.baseline import compute_rolling_baseline
 from ..models.incident import Incident
 from ..models.service import Service
 from .audit_service import AuditService
@@ -77,6 +79,8 @@ class HealthMonitorConfig:
     alloy_url: str = "http://127.0.0.1:12345"
     otel_collector_url: str = ""
     incident_cooldown_sec: int = 60
+    native_probe_fallback: bool = False
+    native_probe_host: str = "127.0.0.1"
     periodic_db_heartbeat_sec: float = 60.0
     degraded_error_ratio_pct: float = 5.0
     degraded_p95_ms: float = 1500.0
@@ -436,11 +440,16 @@ class RealtimeHealthMonitor:
         mysql_ping_fn: Callable[[], tuple[bool, str | None]],
         http_probe_fn: Callable[[str, float], tuple[bool, float | None, str | None]] | None = None,
         incident_cooldown_sec: int | None = None,
+        on_incident_opened: Callable[[int, str], None] | None = None,
     ) -> None:
         self.config = config
         self._session_factory = session_factory
         self._prometheus = prometheus
         self._mysql_ping_fn = mysql_ping_fn
+        self._on_incident_opened = on_incident_opened
+        self._orchestrated_incident_ids: set[int] = set()
+        self._latency_history: dict[str, deque[float]] = {}
+        self._last_latency_anomaly_mono: dict[str, float] = {}
         self._probe_client: httpx.Client | None = None
         if http_probe_fn is not None:
             self._http_probe_fn = http_probe_fn
@@ -704,6 +713,15 @@ class RealtimeHealthMonitor:
                 else:
                     dep.reason = f"{name} unreachable ({err or 'probe failed'})."
 
+    def _tcp_probe(self, host: str, port: int, timeout_sec: float = 0.5) -> tuple[bool, float | None, str | None]:
+        """Lightweight native TCP socket probe for No-Docker mode (no Actuator/Prometheus required)."""
+        start = time.perf_counter()
+        try:
+            with socket.create_connection((host, int(port)), timeout=min(timeout_sec, 0.8)):
+                return True, round((time.perf_counter() - start) * 1000.0, 2), None
+        except OSError as exc:
+            return False, round((time.perf_counter() - start) * 1000.0, 2), type(exc).__name__
+
     def _build_observations(
         self,
         now: datetime,
@@ -730,6 +748,40 @@ class RealtimeHealthMonitor:
 
             if has_prom:
                 if not prom_ok:
+                    port = spec.get("port")
+                    if self.config.native_probe_fallback and port:
+                        host = self.config.native_probe_host
+                        if name == "api-gateway":
+                            ok, lat_ms, err = self._http_probe_fn(
+                                f"http://{host}:{port}/actuator/health",
+                                min(self.config.timeout_sec, 1.0),
+                            )
+                            src = "native_http_probe"
+                        else:
+                            ok, lat_ms, err = self._tcp_probe(host, int(port), min(self.config.timeout_sec, 0.5))
+                            src = "native_tcp_probe"
+                        if ok:
+                            obs[name] = ServiceObservation(
+                                service_name=name,
+                                raw_status="UP",
+                                health_source=src,
+                                freshness="FRESH",
+                                reason=f"Direct native probe succeeded on {host}:{port} ({lat_ms} ms; no Prometheus).",
+                                sample_at=now,
+                                latency_ms=lat_ms,
+                            )
+                        else:
+                            obs[name] = ServiceObservation(
+                                service_name=name,
+                                raw_status="DOWN",
+                                health_source=src,
+                                freshness="FRESH",
+                                reason=f"Direct native probe failed on {host}:{port} ({err or 'unreachable'}).",
+                                sample_at=now,
+                                source_error=err,
+                                latency_ms=lat_ms,
+                            )
+                        continue
                     obs[name] = ServiceObservation(
                         service_name=name,
                         raw_status="UNKNOWN",
@@ -886,6 +938,7 @@ class RealtimeHealthMonitor:
                 if snap is None:
                     continue
                 old_status = snap.health_status
+                obs = self._check_native_latency_zscore(name, obs, check_now)
                 changed, entered_down, recovered = apply_health_observation(
                     snap,
                     obs,
@@ -1063,6 +1116,10 @@ class RealtimeHealthMonitor:
                 if svc is None:
                     continue
                 svc.health_status = item.new_status
+                svc.health_source = item.health_source
+                svc.health_reason = redact_text(item.health_reason, 250)
+                svc.telemetry_freshness = item.telemetry_freshness
+                svc.last_checked_at = item.observed_at.astimezone(timezone.utc).replace(tzinfo=None)
                 if item.last_success_at is not None:
                     svc.last_seen_at = item.last_success_at.astimezone(timezone.utc).replace(tzinfo=None)
                 inc_id = incident_map.get(item.service_name, (None, None))[0]
@@ -1095,6 +1152,10 @@ class RealtimeHealthMonitor:
                 if svc is None:
                     continue
                 svc.health_status = item.new_status
+                svc.health_source = item.health_source
+                svc.health_reason = redact_text(item.health_reason, 250)
+                svc.telemetry_freshness = item.telemetry_freshness
+                svc.last_checked_at = item.observed_at.astimezone(timezone.utc).replace(tzinfo=None)
                 if item.last_success_at is not None:
                     svc.last_seen_at = item.last_success_at.astimezone(timezone.utc).replace(tzinfo=None)
                 writes += 1
@@ -1107,6 +1168,26 @@ class RealtimeHealthMonitor:
             with self._data_lock:
                 for snap in self._snapshots.values():
                     snap.active_incidents = open_counts.get(snap.service_id, 0)
+
+            # Trigger autonomous AIOps pipeline (RCA -> Diagnostics -> Recommendation -> Audit)
+            # in background daemon threads ONLY after commit so worker sees full persisted evidence.
+            if self._on_incident_opened is not None:
+                for name in entered_down_names:
+                    entry = incident_map.get(name)
+                    if entry is None:
+                        continue
+                    inc_id = entry[0]
+                    with self._data_lock:
+                        if inc_id in self._orchestrated_incident_ids:
+                            continue
+                        self._orchestrated_incident_ids.add(inc_id)
+                    cb = self._on_incident_opened
+                    threading.Thread(
+                        target=self._run_auto_orchestrate,
+                        args=(cb, inc_id, name),
+                        name=f"aura-auto-ops-{inc_id}",
+                        daemon=True,
+                    ).start()
         except Exception as exc:
             if session is not None:
                 try:
@@ -1119,6 +1200,151 @@ class RealtimeHealthMonitor:
         finally:
             if session is not None:
                 session.close()
+
+    def _check_native_latency_zscore(self, name: str, obs: ServiceObservation, check_now: datetime) -> ServiceObservation:
+        """Continuous live Z-score v1.1 latency anomaly detector for No-Docker mode (zero Prometheus needed)."""
+        if not self.config.native_probe_fallback or obs.raw_status != "UP" or obs.latency_ms is None:
+            return obs
+        hist = self._latency_history.setdefault(name, deque(maxlen=60))
+        if len(hist) >= 8:
+            baseline = compute_rolling_baseline(
+                service_name=name,
+                metric_name="http_latency_ms",
+                history_values=list(hist),
+                min_samples=8,
+            )
+            if baseline.mean is not None and baseline.std is not None:
+                delta = float(obs.latency_ms) - float(baseline.mean)
+                floored_std = max(float(baseline.std), 15.0)
+                z_score = delta / floored_std
+                if z_score >= 3.0 and delta >= 50.0:
+                    now_m = time.monotonic()
+                    last_m = self._last_latency_anomaly_mono.get(name, 0.0)
+                    if (now_m - last_m) >= 60.0:
+                        self._last_latency_anomaly_mono[name] = now_m
+                        threading.Thread(
+                            target=self._record_native_latency_anomaly,
+                            args=(name, float(obs.latency_ms), float(baseline.mean), float(baseline.std), round(z_score, 4), obs.health_source, check_now),
+                            name=f"aura-lat-anom-{name}",
+                            daemon=True,
+                        ).start()
+                    if z_score >= 4.0:
+                        obs = ServiceObservation(
+                            service_name=obs.service_name,
+                            raw_status="DEGRADED",
+                            health_source=obs.health_source,
+                            freshness=obs.freshness,
+                            reason=f"Latency spike (Z-score v1.1): {obs.latency_ms:.1f} ms vs baseline {baseline.mean:.1f} ms (Z={z_score:.2f}).",
+                            sample_at=obs.sample_at,
+                            latency_ms=obs.latency_ms,
+                            degraded_reason=f"Latency spike: {obs.latency_ms:.1f} ms (baseline {baseline.mean:.1f} ms, Z={z_score:.2f}).",
+                        )
+        hist.append(float(obs.latency_ms))
+        return obs
+
+    def _record_native_latency_anomaly(
+        self,
+        service_name: str,
+        observed_ms: float,
+        baseline_mean_ms: float,
+        baseline_std_ms: float,
+        z_score: float,
+        health_source: str,
+        observed_at: datetime,
+    ) -> None:
+        import hashlib
+        from decimal import Decimal
+        from ..models.anomaly import Anomaly
+        from ..models.evidence import EvidenceReference
+
+        session: Session | None = None
+        try:
+            session = self._session_factory()
+            svc = session.query(Service).filter(Service.name == service_name).first()
+            if svc is None:
+                return
+            obs_naive = observed_at.astimezone(timezone.utc).replace(tzinfo=None)
+            sev = "HIGH" if z_score >= 4.5 else "MEDIUM"
+            ext_ref = f"probe://{health_source}/{service_name}/latency_ms"
+            summary = redact_text(
+                f"Live Z-score v1.1 latency spike on {service_name}: {observed_ms:.1f} ms "
+                f"(rolling baseline mean={baseline_mean_ms:.1f} ms, std={baseline_std_ms:.1f} ms, Z={z_score:.2f}).",
+                500,
+            )
+            ev_hash = hashlib.sha256(f"{svc.service_id}|{ext_ref}|{obs_naive.isoformat()}".encode("utf-8")).hexdigest()
+            ev = EvidenceReference(
+                incident_id=None,
+                service_id=svc.service_id,
+                source_type="METRIC",
+                stance="SUPPORTING",
+                external_system="NATIVE_ZSCORE_V1",
+                external_ref=ext_ref,
+                payload_hash=ev_hash,
+                summary_redacted=summary,
+                metric_name="http_latency_ms",
+                metric_value=Decimal(str(round(observed_ms, 4))),
+                unit="ms",
+                severity=sev,
+                data_quality_status="VALID",
+                weight_contribution=Decimal("0.8500"),
+                is_available=True,
+                observed_at=obs_naive,
+            )
+            session.add(ev)
+            session.flush()
+            dedup = hashlib.sha256(f"{svc.service_id}|http_latency_ms|{obs_naive.strftime('%Y%m%d%H%M')}".encode("utf-8")).hexdigest()
+            session.add(
+                Anomaly(
+                    service_id=svc.service_id,
+                    incident_id=None,
+                    evidence_id=ev.evidence_id,
+                    signal_type="LATENCY",
+                    metric_or_event_key="http_latency_ms",
+                    detector_name="ZSCORE",
+                    detector_version="zscore-v1.1-native",
+                    observed_value=Decimal(str(round(observed_ms, 4))),
+                    baseline_value=Decimal(str(round(baseline_mean_ms, 4))),
+                    expected_range=f"{max(0.0, baseline_mean_ms - 2 * baseline_std_ms):.1f}..{baseline_mean_ms + 3 * max(baseline_std_ms, 15.0):.1f} ms",
+                    anomaly_score=Decimal(str(round(min(999.0, z_score), 4))),
+                    configured_threshold=Decimal("3.0000"),
+                    severity=sev,
+                    observation_window="rolling-60",
+                    status="ACTIVE",
+                    data_quality_status="VALID",
+                    explanation=summary,
+                    external_ref=ext_ref,
+                    dedup_key=dedup,
+                    detected_at=obs_naive,
+                )
+            )
+            AuditService(session).record(
+                actor_id="health-monitor",
+                actor_role=Role.SYSTEM_AGENT.value,
+                event_type="LATENCY_ANOMALY_DETECTED",
+                entity_type="service",
+                entity_id=str(svc.service_id),
+                metadata={
+                    "service_name": service_name,
+                    "observed_ms": round(observed_ms, 2),
+                    "baseline_mean_ms": round(baseline_mean_ms, 2),
+                    "z_score": z_score,
+                    "detector": "zscore-v1.1-native",
+                },
+            )
+            session.commit()
+        except Exception as exc:
+            if session is not None:
+                session.rollback()
+            logger.warning(f"Native latency anomaly persistence skipped: {type(exc).__name__}")
+        finally:
+            if session is not None:
+                session.close()
+
+    def _run_auto_orchestrate(self, cb: Callable[[int, str], None], incident_id: int, service_name: str) -> None:
+        try:
+            cb(incident_id, service_name)
+        except Exception as exc:
+            logger.warning(f"Auto-orchestrate failed for incident {incident_id} ({service_name}): {type(exc).__name__}")
 
     def _ensure_availability_incident(
         self,
@@ -1186,6 +1412,66 @@ class RealtimeHealthMonitor:
         )
         session.add(inc)
         session.flush()
+        # Persist real probe evidence + availability anomaly so Evidence Explorer, Anomaly Timeline, and RCA
+        # reflect actual live health observations even in No-Docker (no Prometheus) mode.
+        try:
+            import hashlib
+            from decimal import Decimal
+            from ..models.anomaly import Anomaly
+            from ..models.evidence import EvidenceReference
+
+            ext_ref = f"probe://{source_name}/{svc.name}:{svc.port or 0}"
+            summary = redact_text(
+                f"{svc.name} unreachable via {source_name}: {reason} (failures={failures})",
+                500,
+            )
+            ev_hash = hashlib.sha256(f"{inc.incident_id}|{ext_ref}|{now.isoformat()}".encode("utf-8")).hexdigest()
+            ev = EvidenceReference(
+                incident_id=inc.incident_id,
+                service_id=svc.service_id,
+                source_type="METRIC",
+                stance="SUPPORTING",
+                external_system=source_name.upper()[:24],
+                external_ref=ext_ref,
+                payload_hash=ev_hash,
+                summary_redacted=summary,
+                metric_name="service_up",
+                metric_value=Decimal("0.000000"),
+                unit="boolean",
+                severity=severity,
+                data_quality_status="VALID",
+                weight_contribution=Decimal("1.0000"),
+                is_available=True,
+                observed_at=now,
+            )
+            session.add(ev)
+            session.flush()
+            anom = Anomaly(
+                service_id=svc.service_id,
+                incident_id=inc.incident_id,
+                evidence_id=ev.evidence_id,
+                signal_type="AVAILABILITY",
+                metric_or_event_key="service_up",
+                detector_name="NATIVE_HEALTH_PROBE" if "native" in source_name else "HEALTH_MONITOR",
+                detector_version="v1.0",
+                observed_value=Decimal("0.000000"),
+                baseline_value=Decimal("1.000000"),
+                expected_range="1.0 (UP)",
+                anomaly_score=Decimal("1.0000"),
+                configured_threshold=Decimal("1.0000"),
+                severity=severity,
+                observation_window="live",
+                status="ACTIVE",
+                data_quality_status="VALID",
+                explanation=summary,
+                external_ref=ext_ref,
+                dedup_key=hashlib.sha256(f"{svc.service_id}|service_up|{corr_key}".encode("utf-8")).hexdigest(),
+                detected_at=now,
+            )
+            session.add(anom)
+            session.flush()
+        except Exception as exc:
+            logger.warning(f"Failed to persist native availability evidence/anomaly: {type(exc).__name__}")
         audit.record(
             actor_id="health-monitor",
             actor_role=Role.SYSTEM_AGENT.value,
@@ -1256,6 +1542,16 @@ class RealtimeHealthMonitor:
         prev_status = inc.status
         inc.status = "RESOLVED"
         inc.resolved_at = now
+        try:
+            from ..models.anomaly import Anomaly
+
+            session.query(Anomaly).filter(
+                Anomaly.incident_id == inc.incident_id,
+                Anomaly.metric_or_event_key == "service_up",
+                Anomaly.status == "ACTIVE",
+            ).update({"status": "RESOLVED"}, synchronize_session=False)
+        except Exception:
+            pass
         dt_label = f"{downtime_sec}s" if downtime_sec is not None else "unknown"
         note = (
             f"\n[Recovery verified {now.isoformat()}Z] {_display_name(svc.name)} passed "

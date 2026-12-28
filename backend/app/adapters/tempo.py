@@ -65,6 +65,9 @@ class TempoAdapter:
         )
         self.max_limit = max_limit
 
+    def close(self) -> None:
+        self._client.close()
+
     def health_check(self) -> bool:
         # Tempo 2.6 single-binary /ready can briefly return 503 while ingester waits 15s;
         # fall back to checking /api/search?limit=1 directly so real query availability is reported accurately.

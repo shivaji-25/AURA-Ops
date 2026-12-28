@@ -174,6 +174,55 @@ async def lifespan(_: FastAPI):
         timeout_sec=cfg.health_check_timeout_seconds,
         max_retries=0,
     )
+    def _auto_orchestrate_down_incident(incident_id: int, service_name: str) -> None:
+        from .adapters import LokiAdapter, TempoAdapter
+        from .services import (
+            DiagnosticsService,
+            IncidentWorkflowService,
+            NotificationService,
+            RcaService,
+            RemediationService,
+        )
+
+        session = get_session_factory()()
+        prom = LokiAdapter_inst = tempo = None
+        try:
+            prom = PrometheusAdapter(cfg.prometheus_url, timeout_sec=1.0, max_retries=0)
+            LokiAdapter_inst = LokiAdapter(cfg.loki_url, timeout_sec=1.0, max_retries=0)
+            tempo = TempoAdapter(cfg.tempo_url, timeout_sec=1.0, max_retries=0)
+            standing = frozenset(
+                a.strip() for a in cfg.standing_approved_low_risk_actions.split(",") if a.strip()
+            )
+            wf = IncidentWorkflowService(
+                session,
+                notifications=NotificationService(
+                    session,
+                    max_retries=cfg.notification_max_retries,
+                    escalation_minutes=cfg.notification_escalation_minutes,
+                ),
+                rca_service=RcaService(session, prometheus=prom, loki=LokiAdapter_inst, tempo=tempo),
+                diagnostics_service=DiagnosticsService(
+                    session, prometheus=prom, loki=LokiAdapter_inst, tempo=tempo
+                ),
+                remediation_service=RemediationService(session),
+                auto_low_risk_enabled=cfg.auto_low_risk_simulation_enabled,
+                standing_approved_actions=standing,
+            )
+            wf.orchestrate(
+                incident_id,
+                principal=Principal(subject="aura-ops-autopilot", role=Role.SYSTEM_AGENT),
+                service_down=True,
+            )
+            logger.info(
+                f"Auto-orchestrated AIOps pipeline for incident {incident_id} ({service_name})",
+                extra={"operation": "auto_orchestrate", "incident_id": incident_id},
+            )
+        finally:
+            for adapter in (prom, LokiAdapter_inst, tempo):
+                if adapter is not None:
+                    adapter.close()
+            session.close()
+
     health_monitor = RealtimeHealthMonitor(
         config=HealthMonitorConfig(
             enabled=cfg.health_monitor_enabled,
@@ -193,10 +242,13 @@ async def lifespan(_: FastAPI):
             alloy_url=cfg.health_alloy_url,
             otel_collector_url=cfg.health_otel_collector_url,
             incident_cooldown_sec=cfg.health_incident_cooldown_seconds,
+            native_probe_fallback=cfg.health_native_probe_fallback,
+            native_probe_host=cfg.health_native_probe_host,
         ),
         session_factory=get_session_factory(),
         prometheus=health_prom,
         mysql_ping_fn=ping_database,
+        on_incident_opened=_auto_orchestrate_down_incident if cfg.health_auto_orchestrate_on_down else None,
     )
     set_health_monitor(health_monitor)
     if db_ok:

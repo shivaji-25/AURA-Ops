@@ -44,6 +44,9 @@ class LokiAdapter:
         )
         self.max_limit = max_limit
 
+    def close(self) -> None:
+        self._client.close()
+
     def health_check(self) -> bool:
         return self._client.check_get_ok("/ready")
 
